@@ -1,6 +1,4 @@
-# centrality
-Repository to do centrality calibrations
-
+# Centrality calibration
 ## Requirements
 - O2Physics environment (e.g. `alienv enter O2Physics/latest`): the macros use `multGlauberNBDFitter`, `multCalibrator` and the CCDB API
 - Valid AliEn token (`alien-token-init`) for downloading
