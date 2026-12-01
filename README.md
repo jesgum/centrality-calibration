@@ -26,15 +26,15 @@ Repository to do centrality calibrations
 - If the HY merge failed for a run, the subjob outputs are downloaded and merged locally with `hadd` (`TRY_MANUAL_MERGE_ON_FAILURE`)
 
 ## 3. Glauber fits
-- Run all Glauber + NBD fits with `cd scripts && ./runAnalyseAll.sh`
+- Run all Glauber + NBD fits with `cd scripts && ./run_analyse_all.sh`
 - Each run/estimator/ancestor-mode combination is started as a detached `screen` session running `analyse.sh` -> `macros/runGlauFit.cc`
-- Select the estimators (e.g. `hFT0C_BCs`, `hFT0M_BCs`, `hNGlobalTracks`) and ancestor modes in `runAnalyseAll.sh`; set the number of parallel jobs with `JOBS` (default 18)
+- Select the estimators (e.g. `hFT0C_BCs`, `hFT0M_BCs`, `hNGlobalTracks`) and ancestor modes in `run_analyse_all.sh`; set the number of parallel jobs with `max_jobs` (default 18)
 - Running jobs are tracked by `jobLock_Analysis_*` files in `scripts/`; the job is done when they are gone
 - Output: `results/AR_<run>_glauberNBD_ancestorMode<N>_fixedK_fixedMu_<histogram>.root`
 - Very time consuming (~hrs)
 
 ## 4. Calibration
-- Run `cd scripts && ./doCalibrations.sh`
+- Run `cd scripts && ./do_calibrations.sh`
 - Select the Glauber fit files to calibrate with `FILES`, the anchor point with `ANCHOR` (default 90%) and the normalisation with `GLOBAL_NORM`
   - `kFALSE`: Glauber fit scaled to the data locally around the anchor point (default)
   - `kTRUE`: global normalisation (variant 1, output gets the suffix `_var1`)
@@ -53,7 +53,7 @@ Repository to do centrality calibrations
 - Same workflow, but the calibration uses uniform 0.001% percentile bins instead of the standard Pb-Pb boundaries
 - Requires a `multCalibrator` (O2Physics `Common/Tools/Multiplicity`) without the fixed 1000-bin arrays in `GetCalibrationHistogram`/`ResetPrecisionHistogram`
 - Done by `macros/runUltraCentralCalibration.cc` (same arguments as `runCalibration.cc`); output files get the suffix `_ultrafine`
-- Set `ULTRAFINE=kTRUE` in `scripts/doCalibrations.sh` to use it (also makes `drawSummaryPlots.cc` read the `_ultrafine` files)
+- Set `ultrafine=kTRUE` in `scripts/do_calibrations.sh` to use it (also makes `drawSummaryPlots.cc` read the `_ultrafine` files)
 
 ## Other macros
 - `macros/runMCCalibration.cc`: data/MC mapping of the estimator vs. global tracks (reads `../ARs_data/` and `../ARs_mc/`); output in `macros/mc/`. The Monte Carlo calibration in `uploadToCCDB.cc` falls back to the defaults in `montecarlo/<estimator>_mcCalibDefault.root`
