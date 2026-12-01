@@ -4,14 +4,23 @@
 
 echo "Will now run all relevant calibrations"
 
-FILES=$(ls ../results/*glauberNBD_ancestorMode2_fixedK_fixedMu_hFT0C_BCs.root)
 # FILES=$(ls ../results/*glauberNBD*.root)
+FILES=$(ls ../results/*glauberNBD_ancestorMode2_fixedK_fixedMu_hFT0C_BCs.root)
+# FILES=$(ls ../results/*glauberNBD_ancestorMode2_fixedK_fixedMu_hFT0C_Collisions.root)
 
 
 RUN="111111"
 EST="FT0A Amplitude"
 ANCHOR=90
-GLOBAL_NORM=kTRUE
+GLOBAL_NORM=kFALSE
+# kTRUE: ultra-central calibration (runUltraCentralCalibration.cc) with uniform 0.001% percentile bins
+# (output: *_ultrafine.root). Requires a multCalibrator without the fixed 1000-bin arrays
+ULTRAFINE=kFALSE
+if [ "${ULTRAFINE}" = "kTRUE" ]; then
+  CALIB_MACRO=runUltraCentralCalibration.cc
+else
+  CALIB_MACRO=runCalibration.cc
+fi
 
 for FILE in ${FILES}; do
   echo "Processing file ${FILE}"
@@ -25,6 +34,9 @@ for FILE in ${FILES}; do
     EST="$HISTTYPE"
   fi
 
-  root.exe -q -b "../macros/runCalibration.cc(\"${FILE}\",${ANCHOR},${GLOBAL_NORM})"
-  root.exe -q -b "../macros/drawSummaryPlots.cc(\"${FILE}\",\"${RUN}\",\"${EST}\",${GLOBAL_NORM})"
+  root.exe -q -b "../macros/${CALIB_MACRO}(\"${FILE}\",${ANCHOR},${GLOBAL_NORM})"
+  root.exe -q -b "../macros/drawSummaryPlots.cc(\"${FILE}\",\"${RUN}\",\"${EST}\",${GLOBAL_NORM},${ULTRAFINE})"
+  if [ "${ULTRAFINE}" = "kTRUE" ]; then
+    root.exe -q -b "../macros/drawUltraCentral.cc(\"${FILE}\",\"${EST}\",${GLOBAL_NORM})"
+  fi
 done
