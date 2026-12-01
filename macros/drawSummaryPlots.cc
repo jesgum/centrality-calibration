@@ -56,7 +56,8 @@ Double_t GetBoundaryForPercentile( TH1 *histo, Double_t lPercentileRequested ) {
 void drawSummaryPlots( TString lInputFileName = "AnalysisResultsLHC24ar_glauberNBD_ancestorMode2_isCollision0.root",
                          TString lRunNumber = "000000",
                          TString lXaxisTitle = "FT0C Amplitude",
-                         Bool_t lMode = kFALSE){
+                         Bool_t lMode = kFALSE,
+                         Bool_t lUltraFine = kFALSE){
 
   TFile *file = new TFile(lInputFileName.Data(), "READ");
   file->ls();
@@ -64,7 +65,8 @@ void drawSummaryPlots( TString lInputFileName = "AnalysisResultsLHC24ar_glauberN
   TString calibFileName = lInputFileName.Data(); 
   calibFileName.ReplaceAll("glauberNBD", "calibration");
   const char* mode = lMode ? "_var1" : "";
-  calibFileName.ReplaceAll(".root", Form("%s.root", mode)); 
+  const char* binning = lUltraFine ? "_ultrafine" : "";
+  calibFileName.ReplaceAll(".root", Form("%s%s.root", mode, binning)); 
   TFile *file2 = new TFile(calibFileName.Data(), "READ");
   file2->ls();
   

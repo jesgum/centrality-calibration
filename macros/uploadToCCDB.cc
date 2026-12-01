@@ -99,66 +99,112 @@ void uploadToCCDB()
     //__________________________________________________________________
     // Upload calibration, please
 
+    // file1 (FT0C) is also used for the Monte Carlo calibration below, so it is declared outside its block
+    TFile* file1 = nullptr;
+
     // Step 1: upload existing FT0C calibration for real data
-    std::cout << "Adding FT0C for run " << runs[ii] << std::endl;
-    TFile* file1 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFT0C_BCs.root", runs[ii]), "READ");
-    TH1F* hCalibFT0C = (TH1F*)file1->Get("hCalib");
-    hCalibFT0C->SetName("hCalibFT0C_input");
-    if (uploadFT0C) listHistograms->Add(hCalibFT0C->Clone("hCalibZeqFT0C"));
+    if (uploadFT0C) {
+      std::cout << "Adding FT0C for run " << runs[ii] << std::endl;
+      file1 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFT0C_BCs.root", runs[ii]), "READ");
+      TH1F* hCalibFT0C = file1->IsZombie() ? nullptr : (TH1F*)file1->Get("hCalib");
+      if (hCalibFT0C) {
+        hCalibFT0C->SetName("hCalibFT0C_input");
+        listHistograms->Add(hCalibFT0C->Clone("hCalibZeqFT0C"));
+      } else {
+        std::cout << "FT0C calibration not found for run " << runs[ii] << ", skipping..." << std::endl;
+      }
+    }
 
     // Step 2: variant FT0C with no scale-to-fit near AP (matches other estimators for now)
-    std::cout << "Adding FT0Cvariant1 for run " << runs[ii] << std::endl;
-    TFile* file2 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFT0C_BCs_var1.root", runs[ii]), "READ");
-    TH1F* hCalibFT0Cvar1 = (TH1F*)file2->Get("hCalib");
-    hCalibFT0Cvar1->SetName("hCalibFT0Cvar1_input");
-    if (uploadFT0Cvar1) listHistograms->Add(hCalibFT0Cvar1->Clone("hCalibZeqFT0Cvar1"));
+    if (uploadFT0Cvar1) {
+      std::cout << "Adding FT0Cvariant1 for run " << runs[ii] << std::endl;
+      TFile* file2 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFT0C_BCs_var1.root", runs[ii]), "READ");
+      TH1F* hCalibFT0Cvar1 = file2->IsZombie() ? nullptr : (TH1F*)file2->Get("hCalib");
+      if (hCalibFT0Cvar1) {
+        hCalibFT0Cvar1->SetName("hCalibFT0Cvar1_input");
+        listHistograms->Add(hCalibFT0Cvar1->Clone("hCalibZeqFT0Cvar1"));
+      } else {
+        std::cout << "FT0Cvariant1 calibration not found for run " << runs[ii] << ", skipping..." << std::endl;
+      }
+    }
 
     // Step 2bis: variant FT0C with no scale-to-fit near AP, ancestor mode zero
-    std::cout << "Adding FT0Cvariant2 for run " << runs[ii] << std::endl;
-    // AR_545367_calibration_ancestorMode2_hFT0C_BCs.root
-    TFile* file2bis = new TFile(Form("../results/AR_%i_calibration_ancestorMode0_fixedK_fixedMu_hFT0C_BCs.root", runs[ii]), "READ");
-    TH1F* hCalibFT0Cvar2 = (TH1F*)file2bis->Get("hCalib");
-    hCalibFT0Cvar2->SetName("hCalibFT0Cvar2_input");
-    if (uploadFT0Cvar2) listHistograms->Add(hCalibFT0Cvar2->Clone("hCalibZeqFT0Cvar2"));
+    if (uploadFT0Cvar2) {
+      std::cout << "Adding FT0Cvariant2 for run " << runs[ii] << std::endl;
+      TFile* file2bis = new TFile(Form("../results/AR_%i_calibration_ancestorMode0_fixedK_fixedMu_hFT0C_BCs.root", runs[ii]), "READ");
+      TH1F* hCalibFT0Cvar2 = file2bis->IsZombie() ? nullptr : (TH1F*)file2bis->Get("hCalib");
+      if (hCalibFT0Cvar2) {
+        hCalibFT0Cvar2->SetName("hCalibFT0Cvar2_input");
+        listHistograms->Add(hCalibFT0Cvar2->Clone("hCalibZeqFT0Cvar2"));
+      } else {
+        std::cout << "FT0Cvariant2 calibration not found for run " << runs[ii] << ", skipping..." << std::endl;
+      }
+    }
 
     // Step 3: FT0M
-    std::cout << "Adding FT0 for run " << runs[ii] << std::endl;
-    TFile* file3 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFT0M_BCs.root", runs[ii]), "READ");
-    TH1F* hCalibFT0 = (TH1F*)file3->Get("hCalib");
-    hCalibFT0->SetName("hCalibFT0_input");
-    if (uploadFT0M) listHistograms->Add(hCalibFT0->Clone("hCalibZeqFT0"));
+    if (uploadFT0M) {
+      std::cout << "Adding FT0 for run " << runs[ii] << std::endl;
+      TFile* file3 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFT0M_BCs.root", runs[ii]), "READ");
+      TH1F* hCalibFT0 = file3->IsZombie() ? nullptr : (TH1F*)file3->Get("hCalib");
+      if (hCalibFT0) {
+        hCalibFT0->SetName("hCalibFT0_input");
+        listHistograms->Add(hCalibFT0->Clone("hCalibZeqFT0"));
+      } else {
+        std::cout << "FT0 calibration not found for run " << runs[ii] << ", skipping..." << std::endl;
+      }
+    }
 
     // Step 4: FV0A
-    std::cout << "Adding FV0A for run " << runs[ii] << std::endl;
-    TFile* file4 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFV0A_BCs.root", runs[ii]), "READ");
-    TH1F* hCalibFV0A = (TH1F*)file4->Get("hCalib");
-    hCalibFV0A->SetName("hCalibFV0A_input");
-    if (uploadFV0A) listHistograms->Add(hCalibFV0A->Clone("hCalibZeqFV0"));
+    if (uploadFV0A) {
+      std::cout << "Adding FV0A for run " << runs[ii] << std::endl;
+      TFile* file4 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFV0A_BCs.root", runs[ii]), "READ");
+      TH1F* hCalibFV0A = file4->IsZombie() ? nullptr : (TH1F*)file4->Get("hCalib");
+      if (hCalibFV0A) {
+        hCalibFV0A->SetName("hCalibFV0A_input");
+        listHistograms->Add(hCalibFV0A->Clone("hCalibZeqFV0"));
+      } else {
+        std::cout << "FV0A calibration not found for run " << runs[ii] << ", skipping..." << std::endl;
+      }
+    }
 
     // Step 5: NGlobal
-    std::cout << "Adding NGlobal for run " << runs[ii] << std::endl;
-    TFile* file5 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hNGlobalTracks.root", runs[ii]), "READ");
-    TH1F* hCalibNGlobal = (TH1F*)file5->Get("hCalib");
-    hCalibNGlobal->SetName("hCalibNGlobal_input");
-    if (uploadNGlo) listHistograms->Add(hCalibNGlobal->Clone("hCalibZeqNGlobal"));
+    if (uploadNGlo) {
+      std::cout << "Adding NGlobal for run " << runs[ii] << std::endl;
+      TFile* file5 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hNGlobalTracks.root", runs[ii]), "READ");
+      TH1F* hCalibNGlobal = file5->IsZombie() ? nullptr : (TH1F*)file5->Get("hCalib");
+      if (hCalibNGlobal) {
+        hCalibNGlobal->SetName("hCalibNGlobal_input");
+        listHistograms->Add(hCalibNGlobal->Clone("hCalibZeqNGlobal"));
+      } else {
+        std::cout << "NGlobal calibration not found for run " << runs[ii] << ", skipping..." << std::endl;
+      }
+    }
 
     // Step 6: MFT
-    std::cout << "Adding MFT for run " << runs[ii] << std::endl;
-    TFile* file6 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hNMFTTracks.root", runs[ii]), "READ");
-    TH1F* hCalibMFT = (TH1F*)file6->Get("hCalib");
-    if (hCalibMFT) {
-      hCalibMFT->SetName("hCalibMFT_input");
-      if (uploadNMFT) listHistograms->Add(hCalibMFT->Clone("hCalibZeqMFT"));
-    } else {
-      std::cout << "MFT does not exist for run " << runs[ii] << ", skipping..." << std::endl;
+    if (uploadNMFT) {
+      std::cout << "Adding MFT for run " << runs[ii] << std::endl;
+      TFile* file6 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hNMFTTracks.root", runs[ii]), "READ");
+      TH1F* hCalibMFT = file6->IsZombie() ? nullptr : (TH1F*)file6->Get("hCalib");
+      if (hCalibMFT) {
+        hCalibMFT->SetName("hCalibMFT_input");
+        listHistograms->Add(hCalibMFT->Clone("hCalibZeqMFT"));
+      } else {
+        std::cout << "MFT calibration not found for run " << runs[ii] << ", skipping..." << std::endl;
+      }
     }
 
     // Step 7: FT0MOuterA
-    std::cout << "Adding FT0MOuterA for run " << runs[ii] << std::endl;
-    TFile* file7 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFT0MOuterA_BCs.root", runs[ii]), "READ");
-    TH1F* hCalibFT0MOuterA = (TH1F*)file7->Get("hCalib");
-    hCalibFT0MOuterA->SetName("hCalibFT0MOuterA_input");
-    if (uploadFT0MOuterA) listHistograms->Add(hCalibFT0MOuterA->Clone("hCalibZeqFT0MOuterA"));
+    if (uploadFT0MOuterA) {
+      std::cout << "Adding FT0MOuterA for run " << runs[ii] << std::endl;
+      TFile* file7 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFT0MOuterA_BCs.root", runs[ii]), "READ");
+      TH1F* hCalibFT0MOuterA = file7->IsZombie() ? nullptr : (TH1F*)file7->Get("hCalib");
+      if (hCalibFT0MOuterA) {
+        hCalibFT0MOuterA->SetName("hCalibFT0MOuterA_input");
+        listHistograms->Add(hCalibFT0MOuterA->Clone("hCalibZeqFT0MOuterA"));
+      } else {
+        std::cout << "FT0MOuterA calibration not found for run " << runs[ii] << ", skipping..." << std::endl;
+      }
+    }
 
     // Step 1b: add mc calibration as well
     std::cout << "Adding Monte Carlo calibration for run " << runs[ii] << std::endl;
@@ -175,8 +221,10 @@ void uploadToCCDB()
     TFile* fileScaleDefault5 = 0x0;
 
     if (uploadMonteCarlo) {
+      // MC formulas are stored in the FT0C file; fall back to the defaults if it was not opened
+      auto getFromFile1 = [&](const char* name) -> TObject* { return file1 ? file1->Get(name) : nullptr; };
       TFormula* f1scale = 0x0;
-      f1scale = (TFormula*)file1->Get("PYTHIA-FT0C");
+      f1scale = (TFormula*)getFromFile1("PYTHIA-FT0C");
       if (f1scale) {
         f1scale->SetName("PYTHIA-FT0C_input");
         listHistograms->Add(f1scale->Clone("PYTHIA-FT0C"));
@@ -197,7 +245,7 @@ void uploadToCCDB()
         listHistograms->Add(f1scale->Clone("PYTHIA-FT0C"));
       }
 
-      f1scale = (TFormula*)file1->Get("PYTHIA-FT0Cvar1");
+      f1scale = (TFormula*)getFromFile1("PYTHIA-FT0Cvar1");
       if (f1scale) {
         f1scale->SetName("PYTHIA-FT0Cvar1_input");
         listHistograms->Add(f1scale->Clone("PYTHIA-FT0Cvar1"));
@@ -209,7 +257,7 @@ void uploadToCCDB()
         listHistograms->Add(f1scale->Clone("PYTHIA-FT0Cvar1"));
       }
 
-      f1scale = (TFormula*)file1->Get("PYTHIA-FT0C");
+      f1scale = (TFormula*)getFromFile1("PYTHIA-FT0C");
       if (f1scale) {
         f1scale->SetName("PYTHIA-FT0Cvar2_input");
         listHistograms->Add(f1scale->Clone("PYTHIA-FT0Cvar2"));
@@ -230,7 +278,7 @@ void uploadToCCDB()
         listHistograms->Add(f1scale->Clone("PYTHIA-FT0Cvar2"));
       }
 
-      f1scale = (TFormula*)file1->Get("PYTHIA-FT0");
+      f1scale = (TFormula*)getFromFile1("PYTHIA-FT0");
       if (f1scale) {
         f1scale->SetName("PYTHIA-FT0_input");
         listHistograms->Add(f1scale->Clone("PYTHIA-FT0"));
@@ -243,7 +291,7 @@ void uploadToCCDB()
       }
       std::cout << "Did FT0" << std::endl;
 
-      f1scale = (TFormula*)file1->Get("PYTHIA-FV0");
+      f1scale = (TFormula*)getFromFile1("PYTHIA-FV0");
       if (f1scale) {
         f1scale->SetName("PYTHIA-FV0A_input");
         listHistograms->Add(f1scale->Clone("PYTHIA-FV0"));
@@ -256,7 +304,7 @@ void uploadToCCDB()
       }
       std::cout << "Did FV0" << std::endl;
 
-      f1scale = (TFormula*)file1->Get("PYTHIA-MFT");
+      f1scale = (TFormula*)getFromFile1("PYTHIA-MFT");
       if (f1scale) {
         f1scale->SetName("PYTHIA-MFT_input");
         listHistograms->Add(f1scale->Clone("PYTHIA-MFT"));

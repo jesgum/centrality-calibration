@@ -1,17 +1,62 @@
 # centrality
 Repository to do centrality calibrations
 
-## 1.
-- Copy HY run and output directories (run by run) from the 'submitted jobs' tab and paste the output in `runNumbers.txt` and `directories.txt`
-- Todo: Do local merging if the HY run merge failed
+## Requirements
+- O2Physics environment (e.g. `alienv enter O2Physics/latest`): the macros use `multGlauberNBDFitter`, `multCalibrator` and the CCDB API
+- Valid AliEn token (`alien-token-init`) for downloading
+- `screen` for running the Glauber fits in parallel
+- Run the shell scripts from `scripts/` and the ROOT macros from `macros/` (all paths are relative, e.g. `../results`)
 
-## 2.
-- Download the HY output with `download.py`
-- No additional configuration needed
+## Layout
+| Directory | Content |
+| --- | --- |
+| `ARs/` | Downloaded `AnalysisResults.root`, one file per run (`AR_<run>.root`) |
+| `results/` | Glauber fits (`*_glauberNBD_*.root`), calibrations (`*_calibration_*.root`) and summary plots (`*_summaryPlot_*.pdf`) |
+| `logs/` | Logs of the Glauber fit jobs |
+| `macros/` | ROOT macros |
+| `scripts/` | Shell scripts driving the macros |
+| `basehistos.root` | (Npart, Ncoll) correlation used by the Glauber fit |
 
-## 3.
-- Run all the glauber fits using `runMassAnalysis.sh`
-- Set number of jobs (default 18)
+## 1. Select runs
+- Copy the HY run numbers and output directories (run by run) from the 'submitted jobs' tab and paste them (comma separated) in `runNumbers.txt` and `directories.txt`
+
+## 2. Download
+- Download the HY output with `python3 download.py`; the files end up in `ARs/AR_<run>.root`
+- Settings at the top of `download.py`: number of parallel jobs (`MAX_WORKERS`), which files to download (`AnalysisResults.root` and/or `AO2D.root`)
+- If the HY merge failed for a run, the subjob outputs are downloaded and merged locally with `hadd` (`TRY_MANUAL_MERGE_ON_FAILURE`)
+
+## 3. Glauber fits
+- Run all Glauber + NBD fits with `cd scripts && ./runAnalyseAll.sh`
+- Each run/estimator/ancestor-mode combination is started as a detached `screen` session running `analyse.sh` -> `macros/runGlauFit.cc`
+- Select the estimators (e.g. `hFT0C_BCs`, `hFT0M_BCs`, `hNGlobalTracks`) and ancestor modes in `runAnalyseAll.sh`; set the number of parallel jobs with `JOBS` (default 18)
+- Running jobs are tracked by `jobLock_Analysis_*` files in `scripts/`; the job is done when they are gone
+- Output: `results/AR_<run>_glauberNBD_ancestorMode<N>_fixedK_fixedMu_<histogram>.root`
 - Very time consuming (~hrs)
 
-## 4.
+## 4. Calibration
+- Run `cd scripts && ./doCalibrations.sh`
+- Select the Glauber fit files to calibrate with `FILES`, the anchor point with `ANCHOR` (default 90%) and the normalisation with `GLOBAL_NORM`
+  - `kFALSE`: Glauber fit scaled to the data locally around the anchor point (default)
+  - `kTRUE`: global normalisation (variant 1, output gets the suffix `_var1`)
+- For each file, `macros/runCalibration.cc` stitches the Glauber fit below the anchor point to the data and computes the calibration with the standard Pb-Pb percentile boundaries
+- `macros/drawSummaryPlots.cc` draws a summary plot per run
+- Output: `results/AR_<run>_calibration_*.root` and `results/AR_<run>_summaryPlot_*.pdf`
+- Optional: check the anchor point stability across runs/fills with `macros/drawAnchorPointStability.cc` (run-to-fill map set in the macro)
+
+## 5. Upload to CCDB
+- Run `cd macros && root -q -b uploadToCCDB.cc`
+- Settings at the top of the macro: CCDB path, author, description, which estimators to upload, and whether to include the Monte Carlo calibration
+- For safety `doUploadToCCDB` is `false` by default; with `doSaveForInspection` the list that would be uploaded is written to `CCDB-content-<run>.root` for inspection
+- Each run is uploaded with the validity of the run (start/end of run from `RCT/Info/RunInformation`, with a small safety margin)
+
+## Ultra-central calibration (optional)
+- Same workflow, but the calibration uses uniform 0.001% percentile bins instead of the standard Pb-Pb boundaries
+- Requires a `multCalibrator` (O2Physics `Common/Tools/Multiplicity`) without the fixed 1000-bin arrays in `GetCalibrationHistogram`/`ResetPrecisionHistogram`
+- Done by `macros/runUltraCentralCalibration.cc` (same arguments as `runCalibration.cc`); output files get the suffix `_ultrafine`
+- Set `ULTRAFINE=kTRUE` in `scripts/doCalibrations.sh` to use it (also makes `drawSummaryPlots.cc` read the `_ultrafine` files)
+
+## Other macros
+- `macros/runMCCalibration.cc`: data/MC mapping of the estimator vs. global tracks (reads `../ARs_data/` and `../ARs_mc/`); output in `macros/mc/`. The Monte Carlo calibration in `uploadToCCDB.cc` falls back to the defaults in `montecarlo/<estimator>_mcCalibDefault.root`
+- `macros/downloadCCDB.cc`: download the current centrality (`Centrality/Estimators`) and vertex-z (`Centrality/Calibration`) objects per run to `centrality-run-<run>.root` / `vertexz-run-<run>.root`
+- `macros/performSurgery.cc`: add new calibration histograms to the downloaded `centrality-run-<run>.root` objects without redoing the other estimators
+- The run lists of these three macros are set in the macros themselves, not in `runNumbers.txt`

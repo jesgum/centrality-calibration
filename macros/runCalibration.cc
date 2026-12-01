@@ -9,8 +9,8 @@
 // granted to it by virtue of its status as an Intergovernmental Organization
 // or submit itself to any jurisdiction.
 //
-/// \file saveCorrelation.C
-/// \brief
+/// \file runCalibration.cc
+/// \brief Centrality calibration with the standard Pb-Pb percentile boundaries
 /// \author ALICE
 
 #include <iostream>
