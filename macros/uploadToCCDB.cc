@@ -41,9 +41,14 @@ void uploadToCCDB()
   const bool doSaveForInspection = true;
   const bool overwriteCurrentUpload = true;
 
-  // Read run numbers from file
+  // Read run numbers from file (written by download/download.py)
+  const char* runNumbersFile = "../download/runNumbers.txt";
   std::vector<int> runs;
-  std::ifstream file("../download/runNumbers.txt");
+  std::ifstream file(runNumbersFile);
+  if (!file.is_open()) {
+    LOG(error) << runNumbersFile << " not found, run download/download.py first. Stopping!";
+    return;
+  }
   std::string content;
   std::getline(file, content, '\0'); // read entire file
 
@@ -55,6 +60,10 @@ void uploadToCCDB()
     if (!token.empty()) {
       runs.push_back(std::stoi(token));
     }
+  }
+  if (runs.empty()) {
+    LOG(error) << "No run numbers in " << runNumbersFile << ". Stopping!";
+    return;
   }
 
   std::cout << "Processing " << runs.size() << " runs..." << std::endl;

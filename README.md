@@ -13,13 +13,14 @@ Repository to do centrality calibrations
 | `ARs/` | Downloaded `AnalysisResults.root`, one file per run (`AR_<run>.root`) |
 | `results/` | Glauber fits (`*_glauberNBD_*.root`), calibrations (`*_calibration_*.root`) and summary plots (`*_summaryPlot_*.pdf`) |
 | `logs/` | Logs of the Glauber fit jobs |
-| `download/` | Download script for the HY output and its input run lists (`runNumbers.txt`, `directories.txt`) |
+| `download/` | Download script for the HY output with its input (`directories.txt`) and the generated run list (`runNumbers.txt`) |
 | `macros/` | ROOT macros |
 | `scripts/` | Shell scripts driving the macros |
 | `basehistos/` | (Npart, Ncoll) correlations used by the Glauber fit, one file per collision system (`basehistos_<system>.root`, default `basehistos_Pb_Pb.root`) |
 
 ## 1. Select runs
-- Copy the HY run numbers and output directories (run by run) from the 'submitted jobs' tab and paste them (comma separated) in `download/runNumbers.txt` and `download/directories.txt`
+- Copy the HY output directories (run by run) from the 'submitted jobs' tab and paste them (comma separated) in `download/directories.txt`
+- The run numbers are read from each directory's `analysis.xml` during the download and written to `download/runNumbers.txt`, which the later steps use
 
 ## 2. Download
 - Download the HY output with `python3 download/download.py` (works from any directory); the files end up in `ARs/AR_<run>.root`

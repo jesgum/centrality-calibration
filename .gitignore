@@ -9,6 +9,5 @@
 
 *.txt
 !directories.txt
-!runNumbers.txt
 
 jobLock*

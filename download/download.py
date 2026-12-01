@@ -1,6 +1,9 @@
-import subprocess
 import os
+import re
 import shutil
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # --- Download settings ---
@@ -14,9 +17,11 @@ DOWNLOAD_AO2D             = False   # AO2D.root
 # Paths below are relative to the repository root
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIRECTORIES_FILE = "download/directories.txt"
+# Generated from the analysis.xml of each directory; read by the later steps
 RUN_NUMBERS_FILE = "download/runNumbers.txt"
 DUMMY_DIR = "RAW_COPY_FROM_HY_SUBMITTED_JOBS_OUTPUT_DIRECTORY"
-DUMMY_RUN = "RAW_COPY_FROM_HY_SUBMITTED_JOBS_RUN_NO"
+COLLECTION_FILE = "analysis.xml"
+RUN_IN_LFN = re.compile(r"/(\d{6,})/")
 TRY_MANUAL_MERGE_ON_FAILURE = True
 
 # Derived list of (filename, tag, output_folder) triples for the enabled targets.
@@ -42,6 +47,23 @@ def alien_ls(alien_path):
     if result.returncode != 0:
         raise RuntimeError(f"alien_ls failed on {alien_path}: {result.stderr.strip()}")
     return [e.strip() for e in result.stdout.splitlines() if e.strip()]
+
+
+def get_run_number(run_path):
+    """Read the run number from the input files listed in the job's analysis.xml."""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        local_xml = os.path.join(tmp_dir, COLLECTION_FILE)
+        ok, err = download_single(f"{run_path}/{COLLECTION_FILE}", local_xml)
+        if not ok:
+            raise RuntimeError(f"could not download {COLLECTION_FILE}: {err}")
+        runs = set()
+        for entry in ET.parse(local_xml).iter("file"):
+            match = RUN_IN_LFN.search(entry.get("lfn", ""))
+            if match:
+                runs.add(match.group(1))
+    if len(runs) != 1:
+        raise RuntimeError(f"expected one run in {COLLECTION_FILE}, found {sorted(runs) or 'none'}")
+    return runs.pop()
 
 
 def download_single(alien_path, local_path):
@@ -123,20 +145,33 @@ if __name__ == "__main__":
               "Nothing to do.")
         exit(1)
 
-    runlist     = parse_file(DIRECTORIES_FILE)
-    run_numbers = parse_file(RUN_NUMBERS_FILE)
+    directories = parse_file(DIRECTORIES_FILE)
 
-    if DUMMY_DIR in runlist:
+    if DUMMY_DIR in directories:
         print(f"Error: {DIRECTORIES_FILE} still contains dummy value '{DUMMY_DIR}'. "
               "Please replace with real directories.")
         exit(1)
-    if DUMMY_RUN in run_numbers:
-        print(f"Error: {RUN_NUMBERS_FILE} still contains dummy value '{DUMMY_RUN}'. "
-              "Please replace with real run numbers.")
+
+    print(f"Reading run numbers from {COLLECTION_FILE} of {len(directories)} directories.")
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
+        run_futures = [executor.submit(get_run_number, d) for d in directories]
+    runlist, run_numbers = [], []
+    for directory, future in zip(directories, run_futures):
+        try:
+            run_numbers.append(future.result())
+            runlist.append(directory)
+        except Exception as e:
+            print(f" ✗ {directory}  —  {e}")
+    duplicates = sorted({r for r in run_numbers if run_numbers.count(r) > 1})
+    if duplicates:
+        print(f"Error: runs {duplicates} appear in more than one directory.")
         exit(1)
-    if len(runlist) != len(run_numbers):
-        print(f"Error: {len(runlist)} directories but {len(run_numbers)} run numbers — must match.")
+    if not runlist:
+        print("Error: no run numbers could be determined. Nothing to do.")
         exit(1)
+    with open(RUN_NUMBERS_FILE, "w") as f:
+        f.write(",".join(run_numbers) + "\n")
+    print(f"Wrote {len(run_numbers)} run numbers to {RUN_NUMBERS_FILE}.\n")
 
     for _, _, folder in _TARGETS:
         os.makedirs(folder, exist_ok=True)
