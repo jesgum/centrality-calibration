@@ -11,8 +11,10 @@ TIMEOUT = 600     # Timeout in seconds
 DOWNLOAD_ANALYSIS_RESULTS = True   # AnalysisResults.root
 DOWNLOAD_AO2D             = False   # AO2D.root
 
-DIRECTORIES_FILE = "directories.txt"
-RUN_NUMBERS_FILE = "runNumbers.txt"
+# Paths below are relative to the repository root
+REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DIRECTORIES_FILE = "download/directories.txt"
+RUN_NUMBERS_FILE = "download/runNumbers.txt"
 DUMMY_DIR = "RAW_COPY_FROM_HY_SUBMITTED_JOBS_OUTPUT_DIRECTORY"
 DUMMY_RUN = "RAW_COPY_FROM_HY_SUBMITTED_JOBS_RUN_NO"
 TRY_MANUAL_MERGE_ON_FAILURE = True
@@ -115,6 +117,7 @@ def run_hadd(output_file, input_files, run_num, tag, folder):
 
 
 if __name__ == "__main__":
+    os.chdir(REPO_DIR)
     if not _TARGETS:
         print("Error: both DOWNLOAD_ANALYSIS_RESULTS and DOWNLOAD_AO2D are False. "
               "Nothing to do.")

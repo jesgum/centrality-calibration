@@ -43,7 +43,7 @@ void uploadToCCDB()
 
   // Read run numbers from file
   std::vector<int> runs;
-  std::ifstream file("../runNumbers.txt");
+  std::ifstream file("../download/runNumbers.txt");
   std::string content;
   std::getline(file, content, '\0'); // read entire file
 

@@ -13,16 +13,17 @@ Repository to do centrality calibrations
 | `ARs/` | Downloaded `AnalysisResults.root`, one file per run (`AR_<run>.root`) |
 | `results/` | Glauber fits (`*_glauberNBD_*.root`), calibrations (`*_calibration_*.root`) and summary plots (`*_summaryPlot_*.pdf`) |
 | `logs/` | Logs of the Glauber fit jobs |
+| `download/` | Download script for the HY output and its input run lists (`runNumbers.txt`, `directories.txt`) |
 | `macros/` | ROOT macros |
 | `scripts/` | Shell scripts driving the macros |
 | `basehistos.root` | (Npart, Ncoll) correlation used by the Glauber fit |
 
 ## 1. Select runs
-- Copy the HY run numbers and output directories (run by run) from the 'submitted jobs' tab and paste them (comma separated) in `runNumbers.txt` and `directories.txt`
+- Copy the HY run numbers and output directories (run by run) from the 'submitted jobs' tab and paste them (comma separated) in `download/runNumbers.txt` and `download/directories.txt`
 
 ## 2. Download
-- Download the HY output with `python3 download.py`; the files end up in `ARs/AR_<run>.root`
-- Settings at the top of `download.py`: number of parallel jobs (`MAX_WORKERS`), which files to download (`AnalysisResults.root` and/or `AO2D.root`)
+- Download the HY output with `python3 download/download.py` (works from any directory); the files end up in `ARs/AR_<run>.root`
+- Settings at the top of `download/download.py`: number of parallel jobs (`MAX_WORKERS`), which files to download (`AnalysisResults.root` and/or `AO2D.root`)
 - If the HY merge failed for a run, the subjob outputs are downloaded and merged locally with `hadd` (`TRY_MANUAL_MERGE_ON_FAILURE`)
 
 ## 3. Glauber fits
@@ -59,4 +60,4 @@ Repository to do centrality calibrations
 - `macros/runMCCalibration.cc`: data/MC mapping of the estimator vs. global tracks (reads `../ARs_data/` and `../ARs_mc/`); output in `macros/mc/`. The Monte Carlo calibration in `uploadToCCDB.cc` falls back to the defaults in `montecarlo/<estimator>_mcCalibDefault.root`
 - `macros/downloadCCDB.cc`: download the current centrality (`Centrality/Estimators`) and vertex-z (`Centrality/Calibration`) objects per run to `centrality-run-<run>.root` / `vertexz-run-<run>.root`
 - `macros/performSurgery.cc`: add new calibration histograms to the downloaded `centrality-run-<run>.root` objects without redoing the other estimators
-- The run lists of these three macros are set in the macros themselves, not in `runNumbers.txt`
+- The run lists of these three macros are set in the macros themselves, not in `download/runNumbers.txt`

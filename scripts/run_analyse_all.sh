@@ -1,7 +1,7 @@
 #!/bin/bash
 counter=0
 
-input_file="../runNumbers.txt"
+input_file="../download/runNumbers.txt"
 IFS=',' read -ra run_numbers < "$input_file"
 max_jobs=18
 
