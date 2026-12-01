@@ -16,7 +16,7 @@ Repository to do centrality calibrations
 | `download/` | Download script for the HY output and its input run lists (`runNumbers.txt`, `directories.txt`) |
 | `macros/` | ROOT macros |
 | `scripts/` | Shell scripts driving the macros |
-| `basehistos.root` | (Npart, Ncoll) correlation used by the Glauber fit |
+| `basehistos/` | (Npart, Ncoll) correlations used by the Glauber fit, one file per collision system (`basehistos_<system>.root`, default `basehistos_Pb_Pb.root`) |
 
 ## 1. Select runs
 - Copy the HY run numbers and output directories (run by run) from the 'submitted jobs' tab and paste them (comma separated) in `download/runNumbers.txt` and `download/directories.txt`

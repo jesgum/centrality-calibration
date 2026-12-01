@@ -136,7 +136,7 @@ Double_t GetBoundaryForPercentile( TH1 *histo, Double_t lPercentileRequested ) {
   return lReturnValue;
 }
 
-int runGlauFit(TString lInputFileName = "AnalysisResultsLHC24ar.root", Double_t lFitRange = /*350*/500., TString histogramName = "hFT0C_BCs", int ancestorMode = 2, Bool_t lFreek = kFALSE, Bool_t use_dMu_dNanc = kFALSE, Bool_t lFreef = kFALSE, Float_t lfvalue = 0.800) {
+int runGlauFit(TString lInputFileName = "AnalysisResultsLHC24ar.root", Double_t lFitRange = /*350*/500., TString histogramName = "hFT0C_BCs", int ancestorMode = 2, Bool_t lFreek = kFALSE, Bool_t use_dMu_dNanc = kFALSE, Bool_t lFreef = kFALSE, Float_t lfvalue = 0.800, TString basehistosFileName = "../basehistos/basehistos_Pb_Pb.root") {
   gStyle->SetLineScalePS(1);
   gStyle->SetOptStat(0);
   //  cout<<"Loading library..."<<endl;
@@ -248,11 +248,11 @@ int runGlauFit(TString lInputFileName = "AnalysisResultsLHC24ar.root", Double_t 
   g->SetAncestorMode(ancestorMode);
   
   //Step 1: open the (Npart, Ncoll) pair information, provide
-  TFile *fbasefile = new TFile("../basehistos.root","READ");
+  TFile *fbasefile = new TFile(basehistosFileName,"READ");
   TH2D *hNpNc = (TH2D*) fbasefile->Get("hNpNc");
   
   if(!hNpNc){
-    cout<<"basehistos.root not found! Stopping!"<<endl; 
+    cout<<basehistosFileName<<" not found! Stopping!"<<endl; 
     return -1;
   }
   

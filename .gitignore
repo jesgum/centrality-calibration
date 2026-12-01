@@ -5,7 +5,7 @@
 *.pdf
 *.png
 *.root
-!basehistos.root
+!basehistos/*
 
 *.txt
 !directories.txt

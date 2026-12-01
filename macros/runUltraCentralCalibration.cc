@@ -23,7 +23,7 @@
 /// @param anchorPointPercentage anchor point percentage to use
 /// @param matchRange width of region in which data/glauber matching is to be done in rolling anchoring test
 /// @param doNpartNcoll wether or not to attempt calculating Npart, Ncoll in centrality bins
-void runUltraCentralCalibration(TString lInputFileName = "AR_544122_glauberNBD_ancestorMode2_fixedK_fixedMu_hFT0C_BCs.root", double anchorPointPercentage = 90.f, Bool_t globalNormalisation = kFALSE)
+void runUltraCentralCalibration(TString lInputFileName = "AR_544122_glauberNBD_ancestorMode2_fixedK_fixedMu_hFT0C_BCs.root", double anchorPointPercentage = 90.f, Bool_t globalNormalisation = kFALSE, TString basehistosFileName = "../basehistos/basehistos_Pb_Pb.root")
 {
   double matchRange = 200.0;
   bool doNpartNcoll = false;
@@ -166,7 +166,7 @@ void runUltraCentralCalibration(TString lInputFileName = "AR_544122_glauberNBD_a
     TF1* fitfunc = g->GetGlauberNBD();
 
     // Step 1: open the (Npart, Ncoll) pair information, provide
-    TFile* fbasefile = new TFile("basehistos.root", "READ");
+    TFile* fbasefile = new TFile(basehistosFileName, "READ");
     TH2D* hNpNc = (TH2D*)fbasefile->Get("hNpNc");
     g->SetNpartNcollCorrelation(hNpNc);
     g->InitializeNpNc();
