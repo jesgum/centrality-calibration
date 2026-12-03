@@ -18,7 +18,7 @@ for file in "${run_numbers[@]}"; do
   echo "[Starting processing run: ${file}]"
   screen -d -m -L -Logfile ../logs/log_analysis_${file}_FT0C_0.txt ./../scripts/analyse.sh ${file} hFT0C_BCs 0
   screen -d -m -L -Logfile ../logs/log_analysis_${file}_FT0C_2.txt ./../scripts/analyse.sh ${file} hFT0C_BCs 2
-  screen -d -m -L -Logfile ../logs/log_analysis_${file}_FT0AOuter_2.txt ./../scripts/analyse.sh ${file} hFT0AOuter_BCs 2
+  screen -d -m -L -Logfile ../logs/log_analysis_${file}_FT0MOuterA_2.txt ./../scripts/analyse.sh ${file} hFT0MOuterA_BCs 2
   screen -d -m -L -Logfile ../logs/log_analysis_${file}_FT0M_2.txt ./../scripts/analyse.sh ${file} hFT0M_BCs 2
   screen -d -m -L -Logfile ../logs/log_analysis_${file}_FV0A_2.txt ./../scripts/analyse.sh ${file} hFV0A_BCs 2
   screen -d -m -L -Logfile ../logs/log_analysis_${file}_NMFTTracks_2.txt ./../scripts/analyse.sh ${file} hNMFTTracks 2
