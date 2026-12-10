@@ -19,6 +19,8 @@ REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIRECTORIES_FILE = "download/directories.txt"
 # Generated from the analysis.xml of each directory; read by the later steps
 RUN_NUMBERS_FILE = "download/runNumbers.txt"
+# Full paths of the downloaded AO2Ds, one per line (usable as --aod-file @download/AO2Ds.txt)
+AO2DS_FILE = "download/AO2Ds.txt"
 DUMMY_DIR = "RAW_COPY_FROM_HY_SUBMITTED_JOBS_OUTPUT_DIRECTORY"
 COLLECTION_FILE = "analysis.xml"
 RUN_IN_LFN = re.compile(r"/(\d{6,})/")
@@ -181,6 +183,7 @@ if __name__ == "__main__":
     print(f"Downloading {target_desc} for {len(runlist)} runs ({total_jobs} total files).\n")
 
     failed = []
+    succeeded = []
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
 
@@ -241,6 +244,7 @@ if __name__ == "__main__":
 
                     if success:
                         print(f" ✓ {folder}/{tag}_{run_num}.root")
+                        succeeded.append((tag, run_num, f"{folder}/{tag}_{run_num}.root"))
                         continue
 
                     if not TRY_MANUAL_MERGE_ON_FAILURE:
@@ -334,6 +338,7 @@ if __name__ == "__main__":
                     local_name = f"{folder}/{tag}_{run_num}.root"
                     if success:
                         print(f" ✓ {local_name}  (merged)")
+                        succeeded.append((tag, run_num, local_name))
                     else:
                         print(f" ✗ {local_name}  —  {error}")
                         failed.append(local_name)
@@ -341,3 +346,11 @@ if __name__ == "__main__":
     print(f"\nDone. {total_jobs - len(failed)}/{total_jobs} succeeded.")
     if failed:
         print(f"Failed files: {failed}")
+
+    if DOWNLOAD_AO2D:
+        order = {run: i for i, run in enumerate(run_numbers)}
+        ao2ds = sorted((order[run], os.path.abspath(path))
+                       for tag, run, path in succeeded if tag == "AO2D")
+        with open(AO2DS_FILE, "w") as f:
+            f.writelines(f"{path}\n" for _, path in ao2ds)
+        print(f"Wrote {len(ao2ds)} AO2D paths to {AO2DS_FILE}.")
