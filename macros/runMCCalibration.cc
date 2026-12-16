@@ -91,6 +91,8 @@ void runMCCalibrationForEstimator(const TString& estimator, const std::vector<in
 
 void runMCCalibration()
 {
+  gStyle->SetOptStat(0); // no stat boxes on the plots
+
   // Estimators to calibrate
   const bool doFT0C = true;
   const bool doFT0M = true;
