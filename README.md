@@ -15,6 +15,7 @@
 | `logs/` | Logs of the Glauber fit jobs |
 | `download/` | Download script for the HY output with its input (`directories.txt`) and the generated run list (`runNumbers.txt`) |
 | `macros/` | ROOT macros |
+| `macros/mc/` | Per-run output of `runMCCalibration.cc`: data/MC fit plots (`<estimator>_superCalib_<run>.pdf`) and calibrations (`<estimator>_mcCalib_<run>.root`) |
 | `scripts/` | Shell scripts driving the macros |
 | `basehistos/` | (Npart, Ncoll) correlations used by the Glauber fit, one file per collision system (`basehistos_<system>.root`, default `basehistos_Pb_Pb.root`) |
 
