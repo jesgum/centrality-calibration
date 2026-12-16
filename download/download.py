@@ -24,6 +24,8 @@ AO2DS_FILE = "download/AO2Ds.txt"
 DUMMY_DIR = "RAW_COPY_FROM_HY_SUBMITTED_JOBS_OUTPUT_DIRECTORY"
 COLLECTION_FILE = "analysis.xml"
 RUN_IN_LFN = re.compile(r"/(\d{6,})/")
+# Input produced by another Hyperloop job (chained trains): follow it to that job's analysis.xml
+HY_JOB_IN_LFN = re.compile(r"^(.*/hy_\d+)/")
 TRY_MANUAL_MERGE_ON_FAILURE = True
 
 # Derived list of (filename, tag, output_folder) triples for the enabled targets.
@@ -51,20 +53,41 @@ def alien_ls(alien_path):
     return [e.strip() for e in result.stdout.splitlines() if e.strip()]
 
 
-def get_run_number(run_path):
-    """Read the run number from the input files listed in the job's analysis.xml."""
+def read_collection_lfns(job_path):
+    """Return the input LFNs listed in the job's analysis.xml."""
     with tempfile.TemporaryDirectory() as tmp_dir:
         local_xml = os.path.join(tmp_dir, COLLECTION_FILE)
-        ok, err = download_single(f"{run_path}/{COLLECTION_FILE}", local_xml)
+        ok, err = download_single(f"{job_path}/{COLLECTION_FILE}", local_xml)
         if not ok:
-            raise RuntimeError(f"could not download {COLLECTION_FILE}: {err}")
-        runs = set()
-        for entry in ET.parse(local_xml).iter("file"):
-            match = RUN_IN_LFN.search(entry.get("lfn", ""))
+            raise RuntimeError(f"could not download {job_path}/{COLLECTION_FILE}: {err}")
+        return [entry.get("lfn", "") for entry in ET.parse(local_xml).iter("file")]
+
+
+def get_run_number(run_path):
+    """
+    Read the run number from the input files listed in the job's analysis.xml.
+    If the inputs are outputs of another Hyperloop job (chained trains),
+    follow the chain through that job's analysis.xml until run numbers appear.
+    """
+    runs = set()
+    to_visit, visited = [run_path], set()
+    while to_visit:
+        job_path = to_visit.pop()
+        if job_path in visited:
+            continue
+        visited.add(job_path)
+        for lfn in read_collection_lfns(job_path):
+            parent = HY_JOB_IN_LFN.match(lfn)
+            if parent:
+                to_visit.append(parent.group(1))
+                continue
+            match = RUN_IN_LFN.search(lfn)
             if match:
                 runs.add(match.group(1))
     if len(runs) != 1:
-        raise RuntimeError(f"expected one run in {COLLECTION_FILE}, found {sorted(runs) or 'none'}")
+        chain = f" (followed {len(visited) - 1} parent job(s))" if len(visited) > 1 else ""
+        raise RuntimeError(f"expected one run in {COLLECTION_FILE}{chain}, "
+                           f"found {sorted(runs) or 'none'}")
     return runs.pop()
 
 

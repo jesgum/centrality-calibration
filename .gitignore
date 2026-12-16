@@ -11,3 +11,4 @@
 !directories.txt
 
 jobLock*
+__pycache__/
