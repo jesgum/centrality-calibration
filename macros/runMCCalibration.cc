@@ -47,29 +47,38 @@ void setTrendRange(TH1* hData, const TH1* hMC, const std::vector<int>& bins)
   hData->SetMaximum(maxValue + margin);
 }
 
-Double_t GetBoundaryForPercentile( TH1 *histo, Double_t lPercentileRequested ) {
-  //This function returns the boundary for a specific percentile.
-  Double_t lReturnValue = 0.0;
-  Double_t lPercentile = 100.0 - lPercentileRequested;
-  
-  const Long_t lNBins = histo->GetNbinsX();
-  Double_t lCountDesired = lPercentile * histo->GetEntries()/100;
-  Long_t lCount = 0;
-  for(Long_t ibin=1;ibin<lNBins;ibin++){
-    lCount += histo->GetBinContent(ibin);
-    if(lCount >= lCountDesired){
-      //Found bin I am looking for!
-      Double_t lWidth = histo->GetBinWidth(ibin);
-      Double_t lLeftPercentile = 100.*(lCount - histo->GetBinContent(ibin))/histo->GetEntries();
-      Double_t lRightPercentile = 100.*lCount / histo->GetEntries();
-      
-      Double_t lProportion = (lPercentile - lLeftPercentile)/(lRightPercentile-lLeftPercentile);
-      
-      lReturnValue = histo->GetBinLowEdge(ibin) + lProportion*lWidth;
-      break;
-    }
+// Boundary on the x axis above which the requested percentile (in %) of the collisions lies,
+// e.g. 0.1 gives the start of the 0.1% highest values. Percentiles are relative to the bins inside
+// the axis range; prints a warning if under-/overflow exceed the requested percentile. Returns 0 if empty.
+Double_t GetBoundaryForPercentile(TH1* histo, Double_t lPercentileRequested)
+{
+  const int nBins = histo->GetNbinsX();
+  const double total = histo->Integral(1, nBins);
+  const double underflow = histo->GetBinContent(0);
+  const double overflow = histo->GetBinContent(nBins + 1);
+  const bool isEmpty = total <= 0.;
+  if (isEmpty || 100. * (underflow + overflow) / (total + underflow + overflow) > lPercentileRequested) {
+    std::cerr << "WARNING: GetBoundaryForPercentile(" << histo->GetName() << ", " << lPercentileRequested << "%): "
+              << "entries " << histo->GetEntries() << ", integral " << total
+              << ", underflow " << underflow << ", overflow " << overflow
+              << ", axis [" << histo->GetXaxis()->GetXmin() << ", " << histo->GetXaxis()->GetXmax() << "]" << std::endl;
   }
-  return lReturnValue;
+  if (isEmpty) {
+    return 0.;
+  }
+
+  const double countDesired = (100. - lPercentileRequested) / 100. * total;
+  double count = 0.;
+  for (int bin = 1; bin <= nBins; bin++) {
+    const double content = histo->GetBinContent(bin);
+    if (content > 0. && count + content >= countDesired) {
+      // interpolate linearly inside the bin
+      const double proportion = (countDesired - count) / content;
+      return histo->GetBinLowEdge(bin) + proportion * histo->GetBinWidth(bin);
+    }
+    count += content;
+  }
+  return histo->GetXaxis()->GetXmax();
 }
 
 // One estimator to calibrate
@@ -225,7 +234,6 @@ void runMCCalibrationForEstimator(const TString& estimator, const std::vector<in
     // get the range in which the supercalibration is desirable
     // estimator distribution of the fitted data collisions: x projection of the data 2D histogram
     TH1D *hV0Mfine = h2dData->ProjectionX(Form("hRangeData_%s_%i", estimator.Data(), runNumber));
-    hV0Mfine->SetEntries(hV0Mfine->Integral(0, hV0Mfine->GetNbinsX() + 1)); // entries consistent with the bin contents
 
     Double_t lFitRangeMax = GetBoundaryForPercentile(hV0Mfine, 0.1);
     cout<<"Fit range max estimated from histogram: "<<lFitRangeMax<<endl;
