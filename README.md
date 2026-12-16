@@ -10,6 +10,7 @@
 | --- | --- |
 | `ARs/` | Downloaded `AnalysisResults.root` of data, one file per run (`AR_<run>.root`) |
 | `ARs_mc/` | Same for Monte Carlo (used by `runMCCalibration.cc`) |
+| `montecarlo/` | Run-averaged MC calibration per estimator (`<estimator>_mcCalibDefault.root`), written by `runMCCalibration.cc`, read by `uploadToCCDB.cc` |
 | `results/` | Glauber fits (`*_glauberNBD_*.root`), calibrations (`*_calibration_*.root`) and summary plots (`*_summaryPlot_*.pdf`) |
 | `logs/` | Logs of the Glauber fit jobs |
 | `download/` | Download script for the HY output with its input (`directories.txt`) and the generated run list (`runNumbers.txt`) |
@@ -61,8 +62,8 @@
 - `macros/runMCCalibration.cc`: data/MC mapping of the estimator vs. global tracks, run with `cd macros && root -q -b runMCCalibration.cc`
   - Runs over FT0C, FT0M, FT0MOuterA, FV0A and NMFTTracks; enable/disable each with the flags at the top of `runMCCalibration()` (`doFT0C`, `doFT0M`, `doFT0MOuterA`, `doFV0A`, `doNMFT`)
   - Run numbers are read from `download/runNumbers.txt`; reads data from `../ARs/AR_<run>.root` and MC from `../ARs_mc/AR_<run>.root` (runs missing either file are skipped)
-  - Output in `macros/mc/`: `<estimator>_superCalib_<run>.pdf`, `<estimator>_mcCalib_<run>.root` and the run average `<estimator>_mcCalibDefault.root`; trend plots `<estimator>_monteCarloFitTrend.pdf/.root` in `macros/`
-  - The Monte Carlo calibration in `uploadToCCDB.cc` falls back to the defaults in `montecarlo/<estimator>_mcCalibDefault.root`
+  - Output in `macros/mc/`: `<estimator>_superCalib_<run>.pdf` and `<estimator>_mcCalib_<run>.root`; trend plots `<estimator>_monteCarloFitTrend.pdf/.root` in `macros/`
+  - The run average is written to `montecarlo/<estimator>_mcCalibDefault.root`, where the Monte Carlo calibration in `uploadToCCDB.cc` reads it from
 - `macros/downloadCCDB.cc`: download the current centrality (`Centrality/Estimators`) and vertex-z (`Centrality/Calibration`) objects per run to `centrality-run-<run>.root` / `vertexz-run-<run>.root`
 - `macros/performSurgery.cc`: add new calibration histograms to the downloaded `centrality-run-<run>.root` objects without redoing the other estimators
 - The run lists of `downloadCCDB.cc` and `performSurgery.cc` are set in the macros themselves, not in `download/runNumbers.txt`

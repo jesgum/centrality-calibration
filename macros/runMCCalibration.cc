@@ -12,6 +12,9 @@ constexpr double XRangeMargin = 1.1;        // ... plus 10%
 constexpr double ProfileYHeadroom = 1.4;    // profile y axis up to 1.4 x the highest point, leaving room for the legend
 constexpr double TrendRangeMargin = 0.1;    // trend plots: fraction of the spread of the values added below and above
 
+// Output folder of the run-averaged MC calibration, read by uploadToCCDB.cc
+constexpr const char* McDefaultDir = "../montecarlo";
+
 // Highest point (content + error) of the filled profile bins up to xMax
 double getProfileMax(const TProfile* prof, double xMax)
 {
@@ -427,7 +430,7 @@ void runMCCalibrationForEstimator(const TString& estimator, const std::vector<in
   float avAmc = 0.0f, avBmc = 0.0f, avCmc = 0.0f;
   
   if (fittedBins.empty()) {
-    std::cerr << "No runs fitted for " << estimator << ", not writing " << estimator << "_mcCalibDefault.root" << std::endl;
+    std::cerr << "No runs fitted for " << estimator << ", not writing " << McDefaultDir << "/" << estimator << "_mcCalibDefault.root" << std::endl;
     return;
   }
 
@@ -450,7 +453,9 @@ void runMCCalibrationForEstimator(const TString& estimator, const std::vector<in
   avCmc /= nFitted;
   cout<<"averaged over "<<fittedBins.size()<<" of "<<nRuns<<" runs"<<endl;
 
-  TFile *mcCalibFileDefault = new TFile(Form("mc/%s_mcCalibDefault.root",estimator.Data()), "RECREATE");
+  // the run average is read by uploadToCCDB.cc from montecarlo/
+  gSystem->mkdir(McDefaultDir, kTRUE);
+  TFile *mcCalibFileDefault = new TFile(Form("%s/%s_mcCalibDefault.root", McDefaultDir, estimator.Data()), "RECREATE");
   //return pow(((pars[0] + pars[1] * pow(x, pars[2])) - pars[3]) / pars[4], 1.0f / pars[5]);
   TFormula *f1scaleDefault = new TFormula("f1scaleDefault", "TMath::Power((([0]+[1]*TMath::Power(x,[2]))-[3])/[4],1.0/[5])");
   // correct order: 0, 1, 2: are from monte carlo!
