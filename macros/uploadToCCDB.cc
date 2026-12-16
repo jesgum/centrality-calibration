@@ -14,6 +14,17 @@
 #include "Framework/Logger.h"
 #include "CCDB/BasicCCDBManager.h"
 
+// Add obj to list, replacing an object with the same name (the consumer uses the first match by name)
+void addOrReplace(TList* list, TObject* obj)
+{
+  TObject* existing = list->FindObject(obj->GetName());
+  if (existing) {
+    std::cout << "Replacing existing " << obj->GetName() << std::endl;
+    list->Remove(existing);
+    delete existing;
+  }
+  list->Add(obj);
+}
 
 void uploadToCCDB()
 {
@@ -35,6 +46,12 @@ void uploadToCCDB()
 
   // Monte Carlo
   const bool uploadMonteCarlo = false;
+
+  // Update mode: start from the object currently in ccdbSourcePath and only replace/add the MC calibration
+  // (requires uploadMonteCarlo). The data calibrations, validity and description of that object are kept;
+  // the data settings above are ignored.
+  const bool updateExistingObject = false;
+  const char* ccdbSourcePath = "Centrality/Estimators";
 
   // Upload switches
   const bool doUploadToCCDB = false;
@@ -63,6 +80,11 @@ void uploadToCCDB()
   }
   if (runs.empty()) {
     LOG(error) << "No run numbers in " << runNumbersFile << ". Stopping!";
+    return;
+  }
+
+  if (updateExistingObject && !uploadMonteCarlo) {
+    LOG(error) << "updateExistingObject requires uploadMonteCarlo, otherwise nothing changes. Stopping!";
     return;
   }
 
@@ -103,7 +125,27 @@ void uploadToCCDB()
     std::cout << "Now performing dedicated object upload... please wait..." << std::endl;
 
     // Constructing entirety of list to be uploaded for this run
-    TList* listHistograms = new TList();
+    TList* listHistograms = nullptr;
+    std::string sourceDescription;
+    if (updateExistingObject) {
+      // start from the current object; keep its validity and description
+      std::map<std::string, std::string> metadataSource, headersSource;
+      listHistograms = ccdb_api.retrieveFromTFileAny<TList>(ccdbSourcePath, metadataSource, (tsSOR + tsEOR) / 2, &headersSource);
+      if (!listHistograms || headersSource["Valid-From"].empty() || headersSource["Valid-Until"].empty()) {
+        LOG(error) << "No object in " << ccdbSourcePath << " for run " << runs[ii] << ", skipping...";
+        continue;
+      }
+      tsSOR = std::stol(headersSource["Valid-From"]);
+      tsEOR = std::stol(headersSource["Valid-Until"]);
+      sourceDescription = headersSource["Description"];
+      std::cout << "Updating object from " << ccdbSourcePath << " for run " << runs[ii] << ": validity " << tsSOR << " - " << tsEOR
+                << ", description \"" << sourceDescription << "\"" << std::endl;
+      std::cout << "Current content:" << std::endl;
+      listHistograms->ls();
+    } else {
+      listHistograms = new TList();
+    }
+    const bool addData = !updateExistingObject; // in update mode the data calibrations come from the source object
 
     //__________________________________________________________________
     // Upload calibration, please
@@ -112,7 +154,7 @@ void uploadToCCDB()
     TFile* file1 = nullptr;
 
     // Step 1: upload existing FT0C calibration for real data
-    if (uploadFT0C) {
+    if (addData && uploadFT0C) {
       std::cout << "Adding FT0C for run " << runs[ii] << std::endl;
       file1 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFT0C_BCs.root", runs[ii]), "READ");
       TH1F* hCalibFT0C = file1->IsZombie() ? nullptr : (TH1F*)file1->Get("hCalib");
@@ -125,7 +167,7 @@ void uploadToCCDB()
     }
 
     // Step 2: variant FT0C with no scale-to-fit near AP (matches other estimators for now)
-    if (uploadFT0Cvar1) {
+    if (addData && uploadFT0Cvar1) {
       std::cout << "Adding FT0Cvariant1 for run " << runs[ii] << std::endl;
       TFile* file2 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFT0C_BCs_var1.root", runs[ii]), "READ");
       TH1F* hCalibFT0Cvar1 = file2->IsZombie() ? nullptr : (TH1F*)file2->Get("hCalib");
@@ -138,7 +180,7 @@ void uploadToCCDB()
     }
 
     // Step 2bis: variant FT0C with no scale-to-fit near AP, ancestor mode zero
-    if (uploadFT0Cvar2) {
+    if (addData && uploadFT0Cvar2) {
       std::cout << "Adding FT0Cvariant2 for run " << runs[ii] << std::endl;
       TFile* file2bis = new TFile(Form("../results/AR_%i_calibration_ancestorMode0_fixedK_fixedMu_hFT0C_BCs.root", runs[ii]), "READ");
       TH1F* hCalibFT0Cvar2 = file2bis->IsZombie() ? nullptr : (TH1F*)file2bis->Get("hCalib");
@@ -151,7 +193,7 @@ void uploadToCCDB()
     }
 
     // Step 3: FT0M
-    if (uploadFT0M) {
+    if (addData && uploadFT0M) {
       std::cout << "Adding FT0 for run " << runs[ii] << std::endl;
       TFile* file3 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFT0M_BCs.root", runs[ii]), "READ");
       TH1F* hCalibFT0 = file3->IsZombie() ? nullptr : (TH1F*)file3->Get("hCalib");
@@ -164,7 +206,7 @@ void uploadToCCDB()
     }
 
     // Step 4: FV0A
-    if (uploadFV0A) {
+    if (addData && uploadFV0A) {
       std::cout << "Adding FV0A for run " << runs[ii] << std::endl;
       TFile* file4 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFV0A_BCs.root", runs[ii]), "READ");
       TH1F* hCalibFV0A = file4->IsZombie() ? nullptr : (TH1F*)file4->Get("hCalib");
@@ -177,7 +219,7 @@ void uploadToCCDB()
     }
 
     // Step 5: NGlobal
-    if (uploadNGlo) {
+    if (addData && uploadNGlo) {
       std::cout << "Adding NGlobal for run " << runs[ii] << std::endl;
       TFile* file5 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hNGlobalTracks.root", runs[ii]), "READ");
       TH1F* hCalibNGlobal = file5->IsZombie() ? nullptr : (TH1F*)file5->Get("hCalib");
@@ -190,7 +232,7 @@ void uploadToCCDB()
     }
 
     // Step 6: MFT
-    if (uploadNMFT) {
+    if (addData && uploadNMFT) {
       std::cout << "Adding MFT for run " << runs[ii] << std::endl;
       TFile* file6 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hNMFTTracks.root", runs[ii]), "READ");
       TH1F* hCalibMFT = file6->IsZombie() ? nullptr : (TH1F*)file6->Get("hCalib");
@@ -203,7 +245,7 @@ void uploadToCCDB()
     }
 
     // Step 7: FT0MOuterA
-    if (uploadFT0MOuterA) {
+    if (addData && uploadFT0MOuterA) {
       std::cout << "Adding FT0MOuterA for run " << runs[ii] << std::endl;
       TFile* file7 = new TFile(Form("../results/AR_%i_calibration_ancestorMode2_fixedK_fixedMu_hFT0MOuterA_BCs.root", runs[ii]), "READ");
       TH1F* hCalibFT0MOuterA = file7->IsZombie() ? nullptr : (TH1F*)file7->Get("hCalib");
@@ -237,7 +279,7 @@ void uploadToCCDB()
       f1scale = (TFormula*)getFromFile1("PYTHIA-FT0C");
       if (f1scale) {
         f1scale->SetName("PYTHIA-FT0C_input");
-        listHistograms->Add(f1scale->Clone("PYTHIA-FT0C"));
+        addOrReplace(listHistograms, f1scale->Clone("PYTHIA-FT0C"));
         std::cout << "FT0C scaling:  " << std::endl;
         f1scale->Print();
         for (int i = 0; i < 5; i++) {
@@ -252,25 +294,25 @@ void uploadToCCDB()
         if (!f1scale)
           std::cout << "no f1scaleDefault" << std::endl;
         f1scale->SetName("PYTHIA-FT0C_input");
-        listHistograms->Add(f1scale->Clone("PYTHIA-FT0C"));
+        addOrReplace(listHistograms, f1scale->Clone("PYTHIA-FT0C"));
       }
 
       f1scale = (TFormula*)getFromFile1("PYTHIA-FT0Cvar1");
       if (f1scale) {
         f1scale->SetName("PYTHIA-FT0Cvar1_input");
-        listHistograms->Add(f1scale->Clone("PYTHIA-FT0Cvar1"));
+        addOrReplace(listHistograms, f1scale->Clone("PYTHIA-FT0Cvar1"));
       } else {
         std::cout << "No specific FT0Cvar1 calib found, adding default calibration for run " << runs[ii] << std::endl;
         fileScaleDefault2 = new TFile("../montecarlo/FT0C_mcCalibDefault.root", "READ");
         f1scale = (TFormula*)fileScaleDefault2->Get("f1scaleDefault");
         f1scale->SetName("PYTHIA-FT0Cvar1_input");
-        listHistograms->Add(f1scale->Clone("PYTHIA-FT0Cvar1"));
+        addOrReplace(listHistograms, f1scale->Clone("PYTHIA-FT0Cvar1"));
       }
 
       f1scale = (TFormula*)getFromFile1("PYTHIA-FT0C");
       if (f1scale) {
         f1scale->SetName("PYTHIA-FT0Cvar2_input");
-        listHistograms->Add(f1scale->Clone("PYTHIA-FT0Cvar2"));
+        addOrReplace(listHistograms, f1scale->Clone("PYTHIA-FT0Cvar2"));
         std::cout << "FT0Cvar2 scaling:  " << std::endl;
         f1scale->Print();
         for (int i = 0; i < 5; i++) {
@@ -285,59 +327,59 @@ void uploadToCCDB()
         if (!f1scale)
           std::cout << "no f1scaleDefault" << std::endl;
         f1scale->SetName("PYTHIA-FT0Cvar2_input");
-        listHistograms->Add(f1scale->Clone("PYTHIA-FT0Cvar2"));
+        addOrReplace(listHistograms, f1scale->Clone("PYTHIA-FT0Cvar2"));
       }
 
       f1scale = (TFormula*)getFromFile1("PYTHIA-FT0");
       if (f1scale) {
         f1scale->SetName("PYTHIA-FT0_input");
-        listHistograms->Add(f1scale->Clone("PYTHIA-FT0"));
+        addOrReplace(listHistograms, f1scale->Clone("PYTHIA-FT0"));
       } else {
         std::cout << "No specific calib found, adding default calibration for run " << runs[ii] << std::endl;
         fileScaleDefault3 = new TFile("../montecarlo/FT0M_mcCalibDefault.root", "READ");
         f1scale = (TFormula*)fileScaleDefault3->Get("f1scaleDefault");
         f1scale->SetName("PYTHIA-FT0_input");
-        listHistograms->Add(f1scale->Clone("PYTHIA-FT0"));
+        addOrReplace(listHistograms, f1scale->Clone("PYTHIA-FT0"));
       }
       std::cout << "Did FT0" << std::endl;
 
       f1scale = (TFormula*)getFromFile1("PYTHIA-FV0");
       if (f1scale) {
         f1scale->SetName("PYTHIA-FV0A_input");
-        listHistograms->Add(f1scale->Clone("PYTHIA-FV0"));
+        addOrReplace(listHistograms, f1scale->Clone("PYTHIA-FV0"));
       } else {
         std::cout << "No specific calib found, adding default calibration for run " << runs[ii] << std::endl;
         fileScaleDefault4 = new TFile("../montecarlo/FV0A_mcCalibDefault.root", "READ");
         f1scale = (TFormula*)fileScaleDefault4->Get("f1scaleDefault");
         f1scale->SetName("PYTHIA-FV0A_input");
-        listHistograms->Add(f1scale->Clone("PYTHIA-FV0"));
+        addOrReplace(listHistograms, f1scale->Clone("PYTHIA-FV0"));
       }
       std::cout << "Did FV0" << std::endl;
 
       f1scale = (TFormula*)getFromFile1("PYTHIA-MFT");
       if (f1scale) {
         f1scale->SetName("PYTHIA-MFT_input");
-        listHistograms->Add(f1scale->Clone("PYTHIA-MFT"));
+        addOrReplace(listHistograms, f1scale->Clone("PYTHIA-MFT"));
       } else {
         std::cout << "No specific calib found, adding default calibration for run " << runs[ii] << std::endl;
         fileScaleDefault5 = new TFile("../montecarlo/NMFTTracks_mcCalibDefault.root", "READ");
         f1scale = (TFormula*)fileScaleDefault5->Get("f1scaleDefault");
         f1scale->SetName("PYTHIA-MFT_input");
-        listHistograms->Add(f1scale->Clone("PYTHIA-MFT"));
+        addOrReplace(listHistograms, f1scale->Clone("PYTHIA-MFT"));
       }
       std::cout << "Did MFT" << std::endl;
 
       f1scale = (TFormula*)getFromFile1("PYTHIA-FT0MOuterA");
       if (f1scale) {
         f1scale->SetName("PYTHIA-FT0MOuterA_input");
-        listHistograms->Add(f1scale->Clone("PYTHIA-FT0MOuterA"));
+        addOrReplace(listHistograms, f1scale->Clone("PYTHIA-FT0MOuterA"));
       } else {
         std::cout << "No specific calib found, adding default calibration for run " << runs[ii] << std::endl;
         fileScaleDefault6 = new TFile("../montecarlo/FT0MOuterA_mcCalibDefault.root", "READ");
         f1scale = fileScaleDefault6->IsZombie() ? nullptr : (TFormula*)fileScaleDefault6->Get("f1scaleDefault");
         if (f1scale) {
           f1scale->SetName("PYTHIA-FT0MOuterA_input");
-          listHistograms->Add(f1scale->Clone("PYTHIA-FT0MOuterA"));
+          addOrReplace(listHistograms, f1scale->Clone("PYTHIA-FT0MOuterA"));
         } else {
           std::cout << "No FT0MOuterA MC calibration found for run " << runs[ii] << ", skipping..." << std::endl;
         }
@@ -350,7 +392,11 @@ void uploadToCCDB()
     // Create stuff to send to CCDB
     std::cout << "Defining metadata for this run..." << std::endl;
     map<string, string> metadata; // can be empty
-    metadata.insert(std::pair{ "Description", Form("%s Run: %i", description, runs[ii]) });
+    if (updateExistingObject && !sourceDescription.empty()) {
+      metadata.insert(std::pair{ "Description", sourceDescription });
+    } else {
+      metadata.insert(std::pair{ "Description", Form("%s Run: %i", description, runs[ii]) });
+    }
     metadata.insert(std::pair{ "Author", author });
 
     // Send off to CCDB
@@ -377,7 +423,8 @@ void uploadToCCDB()
   std::cout << "Settings:" << std::endl;
   std::cout << "  - Upload path: " << ccdbPath << std::endl;
   std::cout << "  - Author.....: " << author << std::endl;
-  std::cout << "  - Description: " << description << std::endl;
+  std::cout << "  - Description: " << (updateExistingObject ? "kept from source object" : description) << std::endl;
+  std::cout << "  - Update mode: " << updateExistingObject << (updateExistingObject ? Form(" (source: %s)", ccdbSourcePath) : "") << std::endl;
   std::cout << std::endl;
   std::cout << "Estimators:" << std::endl;
   std::cout << "  - FT0C....: " << uploadFT0C << std::endl;

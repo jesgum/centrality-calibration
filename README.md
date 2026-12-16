@@ -52,6 +52,13 @@
 - For safety `doUploadToCCDB` is `false` by default; with `doSaveForInspection` the list that would be uploaded is written to `CCDB-content-<run>.root` for inspection
 - Each run is uploaded with the validity of the run (start/end of run from `RCT/Info/RunInformation`, with a small safety margin)
 
+### Adding the Monte Carlo calibration later
+When the data calibration is already in the CCDB and the MC becomes available later:
+1. Download the MC (`download/download.py`, goes to `ARs_mc/`) and run `macros/runMCCalibration.cc`, which writes `montecarlo/<estimator>_mcCalibDefault.root`
+2. In `uploadToCCDB.cc` set `uploadMonteCarlo = true` and `updateExistingObject = true` (`ccdbSourcePath` is the path of the object to update, default `Centrality/Estimators`)
+3. Run `cd macros && root -q -b uploadToCCDB.cc`: for each run the current object is fetched, the `PYTHIA-<estimator>` formulas are added (existing ones with the same name are replaced), and it is uploaded to `ccdbPath` with the original validity and description. The data calibrations are taken unchanged from the current object
+4. Check the `CCDB-content-<run>.root` files before setting `doUploadToCCDB = true`
+
 ## Ultra-central calibration (optional)
 - Same workflow, but the calibration uses uniform 0.001% percentile bins instead of the standard Pb-Pb boundaries
 - Requires a `multCalibrator` (O2Physics `Common/Tools/Multiplicity`) without the fixed 1000-bin arrays in `GetCalibrationHistogram`/`ResetPrecisionHistogram`
