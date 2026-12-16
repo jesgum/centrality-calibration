@@ -1,8 +1,51 @@
 #include <algorithm>
+#include <cmath>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <vector>
+
+// Dynamic axis ranges
+constexpr double PercentileXMax = 0.01;     // profile x axis extends up to the boundary of the 0.01% most central in data...
+constexpr double XRangeMargin = 1.1;        // ... plus 10%
+constexpr double ProfileYHeadroom = 1.4;    // profile y axis up to 1.4 x the highest point, leaving room for the legend
+constexpr double TrendRangeMargin = 0.1;    // trend plots: fraction of the spread of the values added below and above
+
+// Highest point (content + error) of the filled profile bins up to xMax
+double getProfileMax(const TProfile* prof, double xMax)
+{
+  double maxValue = 0.;
+  const int lastBin = prof->GetXaxis()->FindBin(xMax);
+  for (int bin = 1; bin <= lastBin; bin++) {
+    if (prof->GetBinEntries(bin) > 0) {
+      maxValue = std::max(maxValue, prof->GetBinContent(bin) + prof->GetBinError(bin));
+    }
+  }
+  return maxValue;
+}
+
+// Set the y range of hData so that hData and hMC are visible in the given bins (the fitted runs)
+void setTrendRange(TH1* hData, const TH1* hMC, const std::vector<int>& bins)
+{
+  if (bins.empty()) {
+    return;
+  }
+  double minValue = std::numeric_limits<double>::max();
+  double maxValue = std::numeric_limits<double>::lowest();
+  for (const auto& bin : bins) {
+    for (const auto& h : {static_cast<const TH1*>(hData), hMC}) {
+      minValue = std::min(minValue, h->GetBinContent(bin));
+      maxValue = std::max(maxValue, h->GetBinContent(bin));
+    }
+  }
+  double margin = TrendRangeMargin * (maxValue - minValue);
+  if (margin <= 0.) { // all values equal: use a margin relative to the value itself
+    margin = TrendRangeMargin * (std::abs(maxValue) > 0. ? std::abs(maxValue) : 1.);
+  }
+  hData->SetMinimum(minValue - margin);
+  hData->SetMaximum(maxValue + margin);
+}
 
 Double_t GetBoundaryForPercentile( TH1 *histo, Double_t lPercentileRequested ) {
   //This function returns the boundary for a specific percentile.
@@ -114,7 +157,8 @@ void runMCCalibrationForEstimator(const TString& estimator, const TString& histo
   
   int dataFiles = 0;
   int mcFiles = 0;
-  
+  std::vector<int> fittedBins; // bins of hA, ..., hCmc that are filled (runs not skipped)
+
   for(int ii=0; ii<nRuns; ii++){
     TString filenameData = Form("../ARs/AR_%d.root", runs[ii]);
     TString filenameMC = Form("../ARs_mc/AR_%d.root", runs[ii]);
@@ -174,33 +218,37 @@ void runMCCalibrationForEstimator(const TString& estimator, const TString& histo
     hProfData->GetXaxis()->SetTitleSize(0.055);
     hProfData->GetYaxis()->SetLabelSize(0.036);
     hProfData->GetXaxis()->SetLabelSize(0.036);
-    hProfData->GetYaxis()->SetRangeUser(0.0, 360);
 
     hProfData->SetTitle("");
     hProfData->SetLineColor(kBlack);
     hProfData->SetMarkerColor(kBlack);
-    hProfData->Draw();
-    
-    hProfMC->Draw("same");
-    hProfData->Draw("same");
-    
+
     // get the range in which the supercalibration is desirable
     TH1F *hV0Mfine = 0x0;
     hV0Mfine = (TH1F *) fileData -> Get(Form("centrality-study/%s", histogramName.Data()));
     if(!hV0Mfine){
       cout<<"PROBLEM with hV0Mfine"<<endl;
     }
-    
+
     Double_t lFitRangeMax = GetBoundaryForPercentile(hV0Mfine, 0.1);
     cout<<"Fit range max estimated from histogram: "<<lFitRangeMax<<endl;
-    
+
     Double_t lFitRangeMin = 0.015*GetBoundaryForPercentile(hV0Mfine, 0.01);
     if(lFitRangeMax<10000) lFitRangeMin = 0.02*GetBoundaryForPercentile(hV0Mfine, 0.01);
-    
+
     cout<<"Fit range min estimated from histogram: "<<lFitRangeMin<<endl;
-    
-    hProfData->GetXaxis()->SetRangeUser(0.0, 30000);
-    
+
+    // axis ranges from the data: x up to just beyond the most central collisions, y up to the highest profile point
+    const double xMax = XRangeMargin * GetBoundaryForPercentile(hV0Mfine, PercentileXMax);
+    const double yMax = ProfileYHeadroom * std::max(getProfileMax(hProfData, xMax), getProfileMax(hProfMC, xMax));
+    hProfData->GetXaxis()->SetRangeUser(0.0, xMax);
+    hProfData->SetMinimum(0.0);
+    hProfData->SetMaximum(yMax);
+
+    hProfData->Draw();
+    hProfMC->Draw("same");
+    hProfData->Draw("same");
+
     // perform supercalibration
     TF1 *f1 = new TF1("f1", "[0] + [1]*TMath::Power(x,[2])", lFitRangeMin,lFitRangeMax);
     TF1 *f1mc = new TF1("f1mc", "[0] + [1]*TMath::Power(x,[2])", lFitRangeMin,lFitRangeMax);
@@ -245,7 +293,8 @@ void runMCCalibrationForEstimator(const TString& estimator, const TString& histo
     hAmc -> SetBinContent(ii+1, f1mc->GetParameter(0));
     hBmc -> SetBinContent(ii+1, f1mc->GetParameter(1));
     hCmc -> SetBinContent(ii+1, f1mc->GetParameter(2));
-    
+    fittedBins.push_back(ii+1);
+
     TFile *mcCalibFile = new TFile(Form("mc/%s_mcCalib_%i.root",estimator.Data(), runNumber), "RECREATE");
     //return pow(((pars[0] + pars[1] * pow(x, pars[2])) - pars[3]) / pars[4], 1.0f / pars[5]);
     TFormula *f1scale = new TFormula("f1scale", "TMath::Power((([0]+[1]*TMath::Power(x,[2]))-[3])/[4],1.0/[5])");
@@ -331,9 +380,9 @@ void runMCCalibrationForEstimator(const TString& estimator, const TString& histo
   hAmc->SetLineColor(kRed+1);
   hBmc->SetLineColor(kRed+1);
   hCmc->SetLineColor(kRed+1);
-  hA->GetYaxis()->SetRangeUser(0,650);
-  hB->GetYaxis()->SetRangeUser(0,0.688);
-  hC->GetYaxis()->SetRangeUser(0.91,1.92);
+  setTrendRange(hA, hAmc, fittedBins);
+  setTrendRange(hB, hBmc, fittedBins);
+  setTrendRange(hC, hCmc, fittedBins);
   
   hA->GetYaxis()->SetTitle("A");
   hB->GetYaxis()->SetTitle("B");
@@ -377,7 +426,7 @@ void runMCCalibrationForEstimator(const TString& estimator, const TString& histo
   avAmc /= static_cast<double>(nRuns);
   avBmc /= static_cast<double>(nRuns);
   avCmc /= static_cast<double>(nRuns);
-  
+
   TFile *mcCalibFileDefault = new TFile(Form("mc/%s_mcCalibDefault.root",estimator.Data()), "RECREATE");
   //return pow(((pars[0] + pars[1] * pow(x, pars[2])) - pars[3]) / pars[4], 1.0f / pars[5]);
   TFormula *f1scaleDefault = new TFormula("f1scaleDefault", "TMath::Power((([0]+[1]*TMath::Power(x,[2]))-[3])/[4],1.0/[5])");
