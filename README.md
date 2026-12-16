@@ -8,7 +8,8 @@
 ## Layout
 | Directory | Content |
 | --- | --- |
-| `ARs/` | Downloaded `AnalysisResults.root`, one file per run (`AR_<run>.root`) |
+| `ARs/` | Downloaded `AnalysisResults.root` of data, one file per run (`AR_<run>.root`) |
+| `ARs_mc/` | Same for Monte Carlo (used by `runMCCalibration.cc`) |
 | `results/` | Glauber fits (`*_glauberNBD_*.root`), calibrations (`*_calibration_*.root`) and summary plots (`*_summaryPlot_*.pdf`) |
 | `logs/` | Logs of the Glauber fit jobs |
 | `download/` | Download script for the HY output with its input (`directories.txt`) and the generated run list (`runNumbers.txt`) |
@@ -22,6 +23,7 @@
 
 ## 2. Download
 - Download the HY output with `python3 download/download.py` (works from any directory); the files end up in `ARs/AR_<run>.root`
+- Data or Monte Carlo is recognised from the input files (`/alice/data/` or `/alice/sim/`, following chained trains); MC goes to `ARs_mc/` (and `AO2Ds_mc/`) instead. Download data and MC separately: a `directories.txt` that mixes them is refused
 - Settings at the top of `download/download.py`: number of parallel jobs (`MAX_WORKERS`), which files to download (`AnalysisResults.root` and/or `AO2D.root`)
 - If the HY merge failed for a run, the subjob outputs are downloaded and merged locally with `hadd` (`TRY_MANUAL_MERGE_ON_FAILURE`)
 
@@ -58,7 +60,7 @@
 ## Other macros
 - `macros/runMCCalibration.cc`: data/MC mapping of the estimator vs. global tracks, run with `cd macros && root -q -b runMCCalibration.cc`
   - Runs over FT0C, FT0M, FT0MOuterA, FV0A and NMFTTracks; enable/disable each with the flags at the top of `runMCCalibration()` (`doFT0C`, `doFT0M`, `doFT0MOuterA`, `doFV0A`, `doNMFT`)
-  - Run numbers are read from `download/runNumbers.txt`; reads `../ARs_data/AR_<run>.root` and `../ARs_mc/AR_<run>.root` (runs missing either file are skipped)
+  - Run numbers are read from `download/runNumbers.txt`; reads data from `../ARs/AR_<run>.root` and MC from `../ARs_mc/AR_<run>.root` (runs missing either file are skipped)
   - Output in `macros/mc/`: `<estimator>_superCalib_<run>.pdf`, `<estimator>_mcCalib_<run>.root` and the run average `<estimator>_mcCalibDefault.root`; trend plots `<estimator>_monteCarloFitTrend.pdf/.root` in `macros/`
   - The Monte Carlo calibration in `uploadToCCDB.cc` falls back to the defaults in `montecarlo/<estimator>_mcCalibDefault.root`
 - `macros/downloadCCDB.cc`: download the current centrality (`Centrality/Estimators`) and vertex-z (`Centrality/Calibration`) objects per run to `centrality-run-<run>.root` / `vertexz-run-<run>.root`

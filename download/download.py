@@ -26,12 +26,16 @@ COLLECTION_FILE = "analysis.xml"
 RUN_IN_LFN = re.compile(r"/(\d{6,})/")
 # Input produced by another Hyperloop job (chained trains): follow it to that job's analysis.xml
 HY_JOB_IN_LFN = re.compile(r"^(.*/hy_\d+)/")
+# Origin of the input files, recognised from the start of the LFN
+DATA_PREFIX = "/alice/data/"
+MC_PREFIX = "/alice/sim/"
+MC_FOLDER_SUFFIX = "_mc"  # MC is downloaded into e.g. ARs_mc/ instead of ARs/
 TRY_MANUAL_MERGE_ON_FAILURE = True
 
 # Derived list of (filename, tag, output_folder) triples for the enabled targets.
 #   filename      — name on AliEn
 #   tag           — prefix for local files, e.g. AR_<run>.root / AO2D_<run>.root
-#   output_folder — local directory to download into
+#   output_folder — local directory to download into (MC_FOLDER_SUFFIX is added for MC)
 _TARGETS: list[tuple[str, str, str]] = []
 if DOWNLOAD_ANALYSIS_RESULTS:
     _TARGETS.append(("AnalysisResults.root", "AR",   "ARs"))
@@ -68,8 +72,9 @@ def get_run_number(run_path):
     Read the run number from the input files listed in the job's analysis.xml.
     If the inputs are outputs of another Hyperloop job (chained trains),
     follow the chain through that job's analysis.xml until run numbers appear.
+    Returns (run, kind) with kind "data" or "mc", taken from the LFN prefix.
     """
-    runs = set()
+    runs, kinds = set(), set()
     to_visit, visited = [run_path], set()
     while to_visit:
         job_path = to_visit.pop()
@@ -84,11 +89,20 @@ def get_run_number(run_path):
             match = RUN_IN_LFN.search(lfn)
             if match:
                 runs.add(match.group(1))
+                if lfn.startswith(DATA_PREFIX):
+                    kinds.add("data")
+                elif lfn.startswith(MC_PREFIX):
+                    kinds.add("mc")
+                else:
+                    raise RuntimeError(f"input is neither data ({DATA_PREFIX}) "
+                                       f"nor MC ({MC_PREFIX}): {lfn}")
+    chain = f" (followed {len(visited) - 1} parent job(s))" if len(visited) > 1 else ""
     if len(runs) != 1:
-        chain = f" (followed {len(visited) - 1} parent job(s))" if len(visited) > 1 else ""
         raise RuntimeError(f"expected one run in {COLLECTION_FILE}{chain}, "
                            f"found {sorted(runs) or 'none'}")
-    return runs.pop()
+    if len(kinds) != 1:
+        raise RuntimeError(f"inputs mix data and MC{chain}")
+    return runs.pop(), kinds.pop()
 
 
 def download_single(alien_path, local_path):
@@ -180,10 +194,12 @@ if __name__ == "__main__":
     print(f"Reading run numbers from {COLLECTION_FILE} of {len(directories)} directories.")
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
         run_futures = [executor.submit(get_run_number, d) for d in directories]
-    runlist, run_numbers = [], []
+    runlist, run_numbers, kinds = [], [], set()
     for directory, future in zip(directories, run_futures):
         try:
-            run_numbers.append(future.result())
+            run_num, kind = future.result()
+            run_numbers.append(run_num)
+            kinds.add(kind)
             runlist.append(directory)
         except Exception as e:
             print(f" ✗ {directory}  —  {e}")
@@ -194,15 +210,23 @@ if __name__ == "__main__":
     if not runlist:
         print("Error: no run numbers could be determined. Nothing to do.")
         exit(1)
+    if len(kinds) != 1:
+        print(f"Error: {DIRECTORIES_FILE} mixes data and MC jobs. "
+              "Download them separately.")
+        exit(1)
+    is_mc = kinds.pop() == "mc"
+    print(f"Input is {'Monte Carlo' if is_mc else 'data'}.")
+    folder_suffix = MC_FOLDER_SUFFIX if is_mc else ""
+    targets = [(filename, tag, folder + folder_suffix) for filename, tag, folder in _TARGETS]
     with open(RUN_NUMBERS_FILE, "w") as f:
         f.write(",".join(run_numbers) + "\n")
     print(f"Wrote {len(run_numbers)} run numbers to {RUN_NUMBERS_FILE}.\n")
 
-    for _, _, folder in _TARGETS:
+    for _, _, folder in targets:
         os.makedirs(folder, exist_ok=True)
 
-    target_desc = " + ".join(f for f, _, _ in _TARGETS)
-    total_jobs  = len(runlist) * len(_TARGETS)
+    target_desc = " + ".join(f for f, _, _ in targets)
+    total_jobs  = len(runlist) * len(targets)
     print(f"Downloading {target_desc} for {len(runlist)} runs ({total_jobs} total files).\n")
 
     failed = []
@@ -214,7 +238,7 @@ if __name__ == "__main__":
         # future → (run_path, run_num, filename, tag, folder)
         direct_futures = {}
         for run_path, run_num in zip(runlist, run_numbers):
-            for filename, tag, folder in _TARGETS:
+            for filename, tag, folder in targets:
                 f = executor.submit(download_file, run_path, run_num, filename, tag, folder)
                 direct_futures[f] = (run_path, run_num, filename, tag, folder)
 
