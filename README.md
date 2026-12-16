@@ -56,7 +56,11 @@
 - Set `ultrafine=kTRUE` in `scripts/do_calibrations.sh` to use it (also makes `drawSummaryPlots.cc` read the `_ultrafine` files)
 
 ## Other macros
-- `macros/runMCCalibration.cc`: data/MC mapping of the estimator vs. global tracks (reads `../ARs_data/` and `../ARs_mc/`); output in `macros/mc/`. The Monte Carlo calibration in `uploadToCCDB.cc` falls back to the defaults in `montecarlo/<estimator>_mcCalibDefault.root`
+- `macros/runMCCalibration.cc`: data/MC mapping of the estimator vs. global tracks, run with `cd macros && root -q -b runMCCalibration.cc`
+  - Runs over FT0C, FT0M, FT0MOuterA, FV0A and NMFTTracks; enable/disable each with the flags at the top of `runMCCalibration()` (`doFT0C`, `doFT0M`, `doFT0MOuterA`, `doFV0A`, `doNMFT`)
+  - Run numbers are read from `download/runNumbers.txt`; reads `../ARs_data/AR_<run>.root` and `../ARs_mc/AR_<run>.root` (runs missing either file are skipped)
+  - Output in `macros/mc/`: `<estimator>_superCalib_<run>.pdf`, `<estimator>_mcCalib_<run>.root` and the run average `<estimator>_mcCalibDefault.root`; trend plots `<estimator>_monteCarloFitTrend.pdf/.root` in `macros/`
+  - The Monte Carlo calibration in `uploadToCCDB.cc` falls back to the defaults in `montecarlo/<estimator>_mcCalibDefault.root`
 - `macros/downloadCCDB.cc`: download the current centrality (`Centrality/Estimators`) and vertex-z (`Centrality/Calibration`) objects per run to `centrality-run-<run>.root` / `vertexz-run-<run>.root`
 - `macros/performSurgery.cc`: add new calibration histograms to the downloaded `centrality-run-<run>.root` objects without redoing the other estimators
-- The run lists of these three macros are set in the macros themselves, not in `download/runNumbers.txt`
+- The run lists of `downloadCCDB.cc` and `performSurgery.cc` are set in the macros themselves, not in `download/runNumbers.txt`
