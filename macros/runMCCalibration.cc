@@ -212,8 +212,8 @@ void runMCCalibrationForEstimator(const TString& estimator, const TString& histo
     f1mc->SetParameter(1, 3000./lFitRangeMax);
     f1mc->SetParameter(2, 1.0);
     
-    hProfData->Fit("f1", "IREM0");
-    hProfMC->Fit("f1mc", "IREM0");
+    hProfData->Fit("f1", "REM0");
+    hProfMC->Fit("f1mc", "REM0");
     
     f1->SetLineStyle(2);
     f1->SetLineColor(kGray+1);
