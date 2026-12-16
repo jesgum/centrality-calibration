@@ -411,7 +411,13 @@ void runMCCalibrationForEstimator(const TString& estimator, const TString& histo
   float avA = 0.0f, avB = 0.0f, avC = 0.0f;
   float avAmc = 0.0f, avBmc = 0.0f, avCmc = 0.0f;
   
-  for(Int_t ib=1; ib<31; ib++){
+  if (fittedBins.empty()) {
+    std::cerr << "No runs fitted for " << estimator << ", not writing " << estimator << "_mcCalibDefault.root" << std::endl;
+    return;
+  }
+
+  // average over the fitted runs only (skipped runs have empty bins)
+  for (const auto& ib : fittedBins) {
     avA += hA->GetBinContent(ib);
     avB += hB->GetBinContent(ib);
     avC += hC->GetBinContent(ib);
@@ -419,13 +425,15 @@ void runMCCalibrationForEstimator(const TString& estimator, const TString& histo
     avBmc += hBmc->GetBinContent(ib);
     avCmc += hCmc->GetBinContent(ib);
   }
-  
-  avA /= static_cast<double>(nRuns);
-  avB /= static_cast<double>(nRuns);
-  avC /= static_cast<double>(nRuns);
-  avAmc /= static_cast<double>(nRuns);
-  avBmc /= static_cast<double>(nRuns);
-  avCmc /= static_cast<double>(nRuns);
+
+  const double nFitted = static_cast<double>(fittedBins.size());
+  avA /= nFitted;
+  avB /= nFitted;
+  avC /= nFitted;
+  avAmc /= nFitted;
+  avBmc /= nFitted;
+  avCmc /= nFitted;
+  cout<<"averaged over "<<fittedBins.size()<<" of "<<nRuns<<" runs"<<endl;
 
   TFile *mcCalibFileDefault = new TFile(Form("mc/%s_mcCalibDefault.root",estimator.Data()), "RECREATE");
   //return pow(((pars[0] + pars[1] * pow(x, pars[2])) - pars[3]) / pars[4], 1.0f / pars[5]);
