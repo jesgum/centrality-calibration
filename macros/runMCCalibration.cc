@@ -1,3 +1,9 @@
+#include <algorithm>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
 Double_t GetBoundaryForPercentile( TH1 *histo, Double_t lPercentileRequested ) {
   //This function returns the boundary for a specific percentile.
   Double_t lReturnValue = 0.0;
@@ -23,20 +29,81 @@ Double_t GetBoundaryForPercentile( TH1 *histo, Double_t lPercentileRequested ) {
   return lReturnValue;
 }
 
-void runMCCalibration(TString estimator = "FT0M" , TString histogramName = "hFT0C_Collisions"){
-  const char* name2DHist = "FT0M";
-  int runs[] = {564373,564359,564356};
-  const int nRuns = sizeof(runs)/sizeof(int);
-  cout<<"Processing "<<nRuns<<" runs..."<<endl;
-  
-  TH1F *hA = new TH1F("hA", "", nRuns, 0, nRuns);
-  TH1F *hB = new TH1F("hB", "", nRuns, 0, nRuns);
-  TH1F *hC = new TH1F("hC", "", nRuns, 0, nRuns);
-  TH1F *hAmc = new TH1F("hAmc", "", nRuns, 0, nRuns);
-  TH1F *hBmc = new TH1F("hBmc", "", nRuns, 0, nRuns);
-  TH1F *hCmc = new TH1F("hCmc", "", nRuns, 0, nRuns);
+// One estimator to calibrate
+struct McEstimator {
+  TString name;          // estimator; 2D histogram is centrality-study/hNGlobalTracksVs<name>, outputs are mc/<name>_*
+  TString histogramName; // 1D distribution in data used to determine the fit range
+  bool enabled;
+};
 
-  TCanvas *c1 = new TCanvas("c1","",800,600);
+void runMCCalibrationForEstimator(const TString& estimator, const TString& histogramName, const std::vector<int>& runs);
+
+void runMCCalibration()
+{
+  // Estimators to calibrate
+  const bool doFT0C = true;
+  const bool doFT0M = true;
+  const bool doFT0MOuterA = true;
+  const bool doFV0A = true;
+  const bool doNMFT = true;
+
+  // Read run numbers from file (written by download/download.py)
+  const char* runNumbersFile = "../download/runNumbers.txt";
+  std::ifstream file(runNumbersFile);
+  if (!file.is_open()) {
+    std::cerr << runNumbersFile << " not found, run download/download.py first. Stopping!" << std::endl;
+    return;
+  }
+  std::string content;
+  std::getline(file, content, '\0'); // read entire file
+
+  std::vector<int> runs;
+  std::stringstream ss(content);
+  std::string token;
+  while (std::getline(ss, token, ',')) {
+    // strip whitespace
+    token.erase(std::remove_if(token.begin(), token.end(), ::isspace), token.end());
+    if (!token.empty()) {
+      runs.push_back(std::stoi(token));
+    }
+  }
+  if (runs.empty()) {
+    std::cerr << "No run numbers in " << runNumbersFile << ". Stopping!" << std::endl;
+    return;
+  }
+
+  const std::vector<McEstimator> estimators = {
+    {"FT0C", "hFT0C_Collisions", doFT0C},
+    {"FT0M", "hFT0M_Collisions", doFT0M},
+    {"FT0MOuterA", "hFT0MOuterA_Collisions", doFT0MOuterA},
+    {"FV0A", "hFV0A_Collisions", doFV0A},
+    {"NMFTTracks", "hNMFTTracks", doNMFT}};
+
+  for (const auto& estimator : estimators) {
+    if (!estimator.enabled) {
+      std::cout << "Skipping " << estimator.name << " (disabled)" << std::endl;
+      continue;
+    }
+    std::cout << "===== Estimator: " << estimator.name << " =====" << std::endl;
+    runMCCalibrationForEstimator(estimator.name, estimator.histogramName, runs);
+  }
+}
+
+void runMCCalibrationForEstimator(const TString& estimator, const TString& histogramName, const std::vector<int>& runs)
+{
+  const char* name2DHist = estimator.Data();
+  const int nRuns = runs.size();
+  cout<<"Processing "<<nRuns<<" runs..."<<endl;
+
+  // Names include the estimator so that consecutive estimators do not replace each other's objects
+  TH1F *hA = new TH1F(Form("hA_%s", estimator.Data()), "", nRuns, 0, nRuns);
+  TH1F *hB = new TH1F(Form("hB_%s", estimator.Data()), "", nRuns, 0, nRuns);
+  TH1F *hC = new TH1F(Form("hC_%s", estimator.Data()), "", nRuns, 0, nRuns);
+  TH1F *hAmc = new TH1F(Form("hAmc_%s", estimator.Data()), "", nRuns, 0, nRuns);
+  TH1F *hBmc = new TH1F(Form("hBmc_%s", estimator.Data()), "", nRuns, 0, nRuns);
+  TH1F *hCmc = new TH1F(Form("hCmc_%s", estimator.Data()), "", nRuns, 0, nRuns);
+
+  TCanvas *c1 = new TCanvas(Form("c1_%s", estimator.Data()),"",800,600);
   c1->SetTicks(1,1);
   c1->SetTopMargin(0.02);
   c1->SetBottomMargin(0.15);
@@ -166,8 +233,8 @@ void runMCCalibration(TString estimator = "FT0M" , TString histogramName = "hFT0
     leg3->SetColumnSeparation(0.001);
     leg3->AddEntry(hProfData, Form("Real Data, %i", runNumber), "l");
     leg3->AddEntry(hProfMC, Form("Monte Carlo, %i", runNumber), "l");
-    leg3->AddEntry(f1, Form("data fit: %.2f + %.3f#times(FT0C)^{%.3f}", f1->GetParameter(0), f1->GetParameter(1), f1->GetParameter(2)), "l");
-    leg3->AddEntry(f1mc, Form("mc fit: %.2f + %.3f#times(FT0C)^{%.3f}", f1mc->GetParameter(0), f1mc->GetParameter(1), f1mc->GetParameter(2)), "l");
+    leg3->AddEntry(f1, Form("data fit: %.2f + %.3f#times(%s)^{%.3f}", f1->GetParameter(0), f1->GetParameter(1), estimator.Data(), f1->GetParameter(2)), "l");
+    leg3->AddEntry(f1mc, Form("mc fit: %.2f + %.3f#times(%s)^{%.3f}", f1mc->GetParameter(0), f1mc->GetParameter(1), estimator.Data(), f1mc->GetParameter(2)), "l");
     leg3->AddEntry((TObject*)0x0, Form("1%% boundary in data: %.1f", xBoundFor1), "");
     leg3->Draw();
     c1->SaveAs(Form("mc/%s_superCalib_%i.pdf", estimator.Data(), runNumber));
@@ -204,7 +271,7 @@ void runMCCalibration(TString estimator = "FT0M" , TString histogramName = "hFT0
   
   // trending of supercalibration
   
-  TCanvas *c5 = new TCanvas("c5","c5",1200,1000);
+  TCanvas *c5 = new TCanvas(Form("c5_%s", estimator.Data()),"c5",1200,1000);
   c5->SetFrameFillStyle(0);
   c5->SetFillStyle(0);
   c5->Divide(1,3);
