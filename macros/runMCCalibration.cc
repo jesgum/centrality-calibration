@@ -74,12 +74,11 @@ Double_t GetBoundaryForPercentile( TH1 *histo, Double_t lPercentileRequested ) {
 
 // One estimator to calibrate
 struct McEstimator {
-  TString name;          // estimator; 2D histogram is centrality-study/hNGlobalTracksVs<name>, outputs are mc/<name>_*
-  TString histogramName; // 1D distribution in data used to determine the fit range
+  TString name; // estimator; 2D histogram is centrality-study/hNGlobalTracksVs<name>, outputs are mc/<name>_*
   bool enabled;
 };
 
-void runMCCalibrationForEstimator(const TString& estimator, const TString& histogramName, const std::vector<int>& runs);
+void runMCCalibrationForEstimator(const TString& estimator, const std::vector<int>& runs);
 
 void runMCCalibration()
 {
@@ -116,11 +115,11 @@ void runMCCalibration()
   }
 
   const std::vector<McEstimator> estimators = {
-    {"FT0C", "hFT0C_Collisions", doFT0C},
-    {"FT0M", "hFT0M_Collisions", doFT0M},
-    {"FT0MOuterA", "hFT0MOuterA_Collisions", doFT0MOuterA},
-    {"FV0A", "hFV0A_Collisions", doFV0A},
-    {"NMFTTracks", "hNMFTTracks", doNMFT}};
+    {"FT0C", doFT0C},
+    {"FT0M", doFT0M},
+    {"FT0MOuterA", doFT0MOuterA},
+    {"FV0A", doFV0A},
+    {"NMFTTracks", doNMFT}};
 
   for (const auto& estimator : estimators) {
     if (!estimator.enabled) {
@@ -128,11 +127,11 @@ void runMCCalibration()
       continue;
     }
     std::cout << "===== Estimator: " << estimator.name << " =====" << std::endl;
-    runMCCalibrationForEstimator(estimator.name, estimator.histogramName, runs);
+    runMCCalibrationForEstimator(estimator.name, runs);
   }
 }
 
-void runMCCalibrationForEstimator(const TString& estimator, const TString& histogramName, const std::vector<int>& runs)
+void runMCCalibrationForEstimator(const TString& estimator, const std::vector<int>& runs)
 {
   const char* name2DHist = estimator.Data();
   const int nRuns = runs.size();
@@ -224,11 +223,9 @@ void runMCCalibrationForEstimator(const TString& estimator, const TString& histo
     hProfData->SetMarkerColor(kBlack);
 
     // get the range in which the supercalibration is desirable
-    TH1F *hV0Mfine = 0x0;
-    hV0Mfine = (TH1F *) fileData -> Get(Form("centrality-study/%s", histogramName.Data()));
-    if(!hV0Mfine){
-      cout<<"PROBLEM with hV0Mfine"<<endl;
-    }
+    // estimator distribution of the fitted data collisions: x projection of the data 2D histogram
+    TH1D *hV0Mfine = h2dData->ProjectionX(Form("hRangeData_%s_%i", estimator.Data(), runNumber));
+    hV0Mfine->SetEntries(hV0Mfine->Integral(0, hV0Mfine->GetNbinsX() + 1)); // entries consistent with the bin contents
 
     Double_t lFitRangeMax = GetBoundaryForPercentile(hV0Mfine, 0.1);
     cout<<"Fit range max estimated from histogram: "<<lFitRangeMax<<endl;
@@ -237,6 +234,14 @@ void runMCCalibrationForEstimator(const TString& estimator, const TString& histo
     if(lFitRangeMax<10000) lFitRangeMin = 0.02*GetBoundaryForPercentile(hV0Mfine, 0.01);
 
     cout<<"Fit range min estimated from histogram: "<<lFitRangeMin<<endl;
+
+    if (!std::isfinite(lFitRangeMax) || !std::isfinite(lFitRangeMin) || lFitRangeMax <= lFitRangeMin) {
+      std::cerr << "WARNING: no valid fit range for " << estimator << " in run " << runNumber
+                << " (min " << lFitRangeMin << ", max " << lFitRangeMax << "), skipping run" << std::endl;
+      fileData->Close();
+      fileMC->Close();
+      continue;
+    }
 
     // axis ranges from the data: x up to just beyond the most central collisions, y up to the highest profile point
     const double xMax = XRangeMargin * GetBoundaryForPercentile(hV0Mfine, PercentileXMax);
