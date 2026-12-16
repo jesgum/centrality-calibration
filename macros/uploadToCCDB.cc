@@ -228,6 +228,7 @@ void uploadToCCDB()
     TFile* fileScaleDefault3 = 0x0;
     TFile* fileScaleDefault4 = 0x0;
     TFile* fileScaleDefault5 = 0x0;
+    TFile* fileScaleDefault6 = 0x0;
 
     if (uploadMonteCarlo) {
       // MC formulas are stored in the FT0C file; fall back to the defaults if it was not opened
@@ -325,6 +326,23 @@ void uploadToCCDB()
         listHistograms->Add(f1scale->Clone("PYTHIA-MFT"));
       }
       std::cout << "Did MFT" << std::endl;
+
+      f1scale = (TFormula*)getFromFile1("PYTHIA-FT0MOuterA");
+      if (f1scale) {
+        f1scale->SetName("PYTHIA-FT0MOuterA_input");
+        listHistograms->Add(f1scale->Clone("PYTHIA-FT0MOuterA"));
+      } else {
+        std::cout << "No specific calib found, adding default calibration for run " << runs[ii] << std::endl;
+        fileScaleDefault6 = new TFile("../montecarlo/FT0MOuterA_mcCalibDefault.root", "READ");
+        f1scale = fileScaleDefault6->IsZombie() ? nullptr : (TFormula*)fileScaleDefault6->Get("f1scaleDefault");
+        if (f1scale) {
+          f1scale->SetName("PYTHIA-FT0MOuterA_input");
+          listHistograms->Add(f1scale->Clone("PYTHIA-FT0MOuterA"));
+        } else {
+          std::cout << "No FT0MOuterA MC calibration found for run " << runs[ii] << ", skipping..." << std::endl;
+        }
+      }
+      std::cout << "Did FT0MOuterA" << std::endl;
     }
 
     listHistograms->ls();
